@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>CPSPL Store Portal — CTO Project</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.263.1/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore-compat.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'store-blue': '#3b82f6',
+            'construction-orange': '#f97316',
+            'construction-border': '#1e293b',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 2px; }
+    input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+
+<!-- ═══════════════════════════════════════════════════════════
+     FIREBASE SETUP SCREEN
+═══════════════════════════════════════════════════════════ -->
+<div id="view-firebase-setup" class="hidden min-h-screen flex items-center justify-center p-4">
+  <div class="w-full max-w-md bg-slate-900 border border-construction-border rounded-2xl p-6 space-y-4">
+    <div class="text-center">
+      <div class="w-12 h-12 bg-blue-500/20 rounded-xl flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="database" class="w-6 h-6 text-blue-400"></i>
+      </div>
+      <h2 class="text-base font-bold text-blue-400 uppercase tracking-widest">Firebase Setup</h2>
+      <p class="text-xs text-slate-400 mt-1">Same Firebase project as CTO Connect</p>
+    </div>
+    <div class="space-y-3">
+      <div>
+        <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">API Key</label>
+        <input id="fb-apiKey" type="text" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm" placeholder="AIzaSy...">
+      </div>
+      <div>
+        <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Auth Domain</label>
+        <input id="fb-authDomain" type="text" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm" placeholder="yourapp.firebaseapp.com">
+      </div>
+      <div>
+        <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Project ID</label>
+        <input id="fb-projectId" type="text" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm" placeholder="cpspl-safety-portal">
+      </div>
+      <button onclick="initFirebase()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg uppercase tracking-wider">
+        Connect &amp; Start
+      </button>
+    </div>
+    <div class="bg-slate-800 rounded-lg p-3">
+      <p class="text-[10px] font-bold text-slate-300 uppercase tracking-wider mb-2">Firestore Security Rules (update in Firebase Console)</p>
+      <pre class="text-[9px] text-green-400 font-mono whitespace-pre-wrap leading-relaxed">service cloud.firestore {
+  match /databases/{database}/documents {
+    match /cpspl_safety/{doc=**} {
+      allow read, write: if true;
+    }
+    match /cpspl_store/{doc=**} {
+      allow read, write: if true;
+    }
+  }
+}</pre>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     LOGIN SCREEN
+═══════════════════════════════════════════════════════════ -->
+<div id="view-login" class="hidden min-h-screen flex items-center justify-center p-4">
+  <div class="w-full max-w-sm bg-slate-900 border border-construction-border rounded-2xl p-6 space-y-5">
+    <div class="text-center">
+      <div class="w-14 h-14 bg-blue-500/20 rounded-2xl flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="warehouse" class="w-7 h-7 text-blue-400"></i>
+      </div>
+      <h1 class="text-lg font-black text-slate-100 uppercase tracking-wider">CPSPL Store Portal</h1>
+      <p class="text-xs text-slate-400 mt-1">CTO Project — Store Management</p>
+      <p class="text-[10px] text-construction-orange uppercase tracking-widest font-semibold mt-1">Chettinad Products &amp; Services Pvt. Ltd.</p>
+    </div>
+    <div class="space-y-3">
+      <div>
+        <label class="block text-xs font-semibold uppercase text-slate-400 mb-1.5">Username</label>
+        <input id="login-username" type="text" autocomplete="off" placeholder="Enter username"
+          class="w-full px-3 py-2.5 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm focus:outline-none focus:border-blue-500 transition-colors">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase text-slate-400 mb-1.5">PIN</label>
+        <input id="login-pin" type="password" inputmode="numeric" maxlength="5" placeholder="5-digit PIN"
+          class="w-full px-3 py-2.5 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm focus:outline-none focus:border-blue-500 transition-colors"
+          onkeydown="if(event.key==='Enter') triggerLogin()">
+      </div>
+      <button onclick="triggerLogin()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-lg uppercase tracking-wider transition-colors">
+        Sign In
+      </button>
+    </div>
+    <p class="text-center text-[10px] text-slate-700">Crafted by Manu Brahma · &copy; Manu Brahma</p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     MAIN APP SHELL
+═══════════════════════════════════════════════════════════ -->
+<div id="view-app" class="hidden flex h-screen overflow-hidden">
+
+  <!-- Desktop Sidebar -->
+  <aside class="hidden lg:flex flex-col w-56 bg-slate-900 border-r border-construction-border shrink-0">
+    <div class="p-4 border-b border-construction-border">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 bg-blue-500/20 rounded-xl flex items-center justify-center">
+          <i data-lucide="warehouse" class="w-4.5 h-4.5 text-blue-400"></i>
+        </div>
+        <div>
+          <p class="text-xs font-black text-slate-100 uppercase tracking-wider leading-tight">CPSPL Store</p>
+          <p class="text-[9px] text-blue-400 uppercase tracking-widest leading-tight">CTO Project</p>
+        </div>
+      </div>
+    </div>
+    <nav id="desktop-sidebar-nav" class="flex-1 p-3 space-y-1 overflow-y-auto text-sm"></nav>
+    <div class="p-3 border-t border-construction-border space-y-2">
+      <div class="bg-slate-800 rounded-lg p-2.5">
+        <p id="sidebar-user-name" class="text-xs font-semibold text-slate-200 leading-tight truncate"></p>
+        <p id="sidebar-user-role" class="text-[9px] text-blue-400 uppercase tracking-wider mt-0.5"></p>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <div id="firebase-status-dot" class="w-2 h-2 rounded-full bg-red-500 shrink-0"></div>
+        <p id="firebase-status-txt" class="text-[9px] text-slate-500">Connecting…</p>
+      </div>
+      <button onclick="logoutUser()" class="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-lg transition-all">
+        <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Sign Out
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="flex-1 flex flex-col overflow-hidden">
+
+    <!-- Mobile Header -->
+    <header class="lg:hidden flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-construction-border shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-7 h-7 bg-blue-500/20 rounded-lg flex items-center justify-center">
+          <i data-lucide="warehouse" class="w-3.5 h-3.5 text-blue-400"></i>
+        </div>
+        <div>
+          <p class="text-xs font-black text-slate-100 uppercase tracking-wider leading-none">CPSPL Store</p>
+          <p id="mobile-user-label" class="text-[9px] text-blue-400 uppercase tracking-widest"></p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <div id="firebase-status-dot-m" class="w-2 h-2 rounded-full bg-red-500"></div>
+      </div>
+    </header>
+
+    <!-- Tab Content -->
+    <main class="flex-1 overflow-y-auto p-4 pb-24 lg:pb-6 space-y-4">
+
+      <!-- DASHBOARD -->
+      <div id="view-dashboard" class="space-y-4 hidden">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold uppercase tracking-widest text-blue-400 flex items-center gap-2">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Store Dashboard
+          </h2>
+          <span id="last-sync-label" class="text-[9px] text-slate-600"></span>
+        </div>
+        <div id="dashboard-stock-cards" class="grid grid-cols-2 gap-3"></div>
+        <div>
+          <h3 class="text-xs font-bold uppercase text-red-400 tracking-widest mb-2 flex items-center gap-1.5">
+            <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> Low Stock Alerts
+          </h3>
+          <div id="low-stock-list" class="space-y-1.5"></div>
+        </div>
+        <div>
+          <h3 class="text-xs font-bold uppercase text-slate-300 tracking-widest mb-2 flex items-center gap-1.5">
+            <i data-lucide="activity" class="w-3.5 h-3.5"></i> Recent Transactions
+          </h3>
+          <div id="recent-transactions" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <!-- MATERIALS MASTER -->
+      <div id="view-materials" class="space-y-4 hidden">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold uppercase tracking-widest text-blue-400 flex items-center gap-2">
+            <i data-lucide="package" class="w-4 h-4"></i> Materials Master
+          </h2>
+          <button onclick="openMaterialModal()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-1.5 px-3 rounded-lg flex items-center gap-1.5 transition-colors">
+            <i data-lucide="plus" class="w-3 h-3"></i> Add
+          </button>
+        </div>
+        <div class="flex gap-1.5 flex-wrap">
+          <button onclick="filterMaterials('all')" id="mat-filter-all" class="mat-filter-btn text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-blue-600 text-white">All</button>
+          <button onclick="filterMaterials('PPE')" id="mat-filter-PPE" class="mat-filter-btn text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">PPE</button>
+          <button onclick="filterMaterials('Safety')" id="mat-filter-Safety" class="mat-filter-btn text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Safety</button>
+          <button onclick="filterMaterials('Civil')" id="mat-filter-Civil" class="mat-filter-btn text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Civil</button>
+          <button onclick="filterMaterials('Electrical')" id="mat-filter-Electrical" class="mat-filter-btn text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Electrical</button>
+          <button onclick="filterMaterials('Tools')" id="mat-filter-Tools" class="mat-filter-btn text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Tools</button>
+          <button onclick="filterMaterials('Other')" id="mat-filter-Other" class="mat-filter-btn text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Other</button>
+        </div>
+        <div id="materials-list" class="space-y-2"></div>
+      </div>
+
+      <!-- INWARD -->
+      <div id="view-inward" class="space-y-4 hidden">
+        <h2 class="text-sm font-bold uppercase tracking-widest text-green-400 flex items-center gap-2">
+          <i data-lucide="arrow-down-to-line" class="w-4 h-4"></i> Material Inward (GRN)
+        </h2>
+        <div class="bg-slate-900 border border-construction-border rounded-xl p-4">
+          <h3 class="text-xs font-bold uppercase text-slate-300 tracking-widest mb-3">New Inward Entry</h3>
+          <form id="inward-form" class="space-y-3" onsubmit="submitInward(event)">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Date *</label>
+                <input type="date" id="inward-date" required class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Material *</label>
+                <select id="inward-material" required class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+                  <option value="">Select…</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Quantity *</label>
+                <input type="number" id="inward-qty" required min="0.01" step="0.01" placeholder="0" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Supplier</label>
+                <input type="text" id="inward-supplier" placeholder="Supplier name" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">GRN / Challan No.</label>
+                <input type="text" id="inward-grn" placeholder="GRN-001" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Bill / Invoice No.</label>
+                <input type="text" id="inward-bill" placeholder="INV-001" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+              </div>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Remarks</label>
+              <input type="text" id="inward-remarks" placeholder="Optional" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+            </div>
+            <button type="submit" class="w-full py-2.5 bg-green-600 hover:bg-green-700 text-white font-bold text-xs rounded-lg uppercase tracking-wider flex items-center justify-center gap-2 transition-colors">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i> Record Inward
+            </button>
+          </form>
+        </div>
+        <div>
+          <h3 class="text-xs font-bold uppercase text-slate-300 tracking-widest mb-2">Inward History</h3>
+          <input type="text" id="inward-search" oninput="renderInwardHistory()" placeholder="Search material or supplier…"
+            class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm mb-2">
+          <div id="inward-history-list" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- OUTWARD / ISSUE -->
+      <div id="view-outward" class="space-y-4 hidden">
+        <h2 class="text-sm font-bold uppercase tracking-widest text-red-400 flex items-center gap-2">
+          <i data-lucide="arrow-up-from-line" class="w-4 h-4"></i> Material Issue / Outward
+        </h2>
+        <div class="bg-slate-900 border border-construction-border rounded-xl p-4">
+          <h3 class="text-xs font-bold uppercase text-slate-300 tracking-widest mb-3">New Issue Entry</h3>
+          <form id="outward-form" class="space-y-3" onsubmit="submitOutward(event)">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Date *</label>
+                <input type="date" id="outward-date" required class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Material *</label>
+                <select id="outward-material" required onchange="showCurrentStock()" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+                  <option value="">Select…</option>
+                </select>
+              </div>
+            </div>
+            <div id="current-stock-hint" class="hidden bg-blue-950/40 border border-blue-900/50 rounded-lg px-3 py-1.5 text-xs text-blue-300"></div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Quantity *</label>
+                <input type="number" id="outward-qty" required min="0.01" step="0.01" placeholder="0" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Issue Type</label>
+                <select id="outward-issue-type" onchange="toggleOutwardType()" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+                  <option value="Contractor">Contractor</option>
+                  <option value="Labour">Labour</option>
+                </select>
+              </div>
+            </div>
+            <div id="outward-contractor-fields">
+              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Contractor Name *</label>
+              <input type="text" id="outward-contractor" placeholder="Contractor company / name" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+            </div>
+            <div id="outward-labour-fields" class="hidden space-y-2">
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Labour Name *</label>
+                <input type="text" id="outward-labour-name" placeholder="Worker full name" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Badge / ID No.</label>
+                <input type="text" id="outward-labour-id" placeholder="Badge No." class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+              </div>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Purpose / Remarks</label>
+              <input type="text" id="outward-purpose" placeholder="Purpose of issue" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+            </div>
+            <button type="submit" class="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-lg uppercase tracking-wider flex items-center justify-center gap-2 transition-colors">
+              <i data-lucide="minus-circle" class="w-4 h-4"></i> Record Issue
+            </button>
+          </form>
+        </div>
+        <div>
+          <h3 class="text-xs font-bold uppercase text-slate-300 tracking-widest mb-2">Issue History</h3>
+          <input type="text" id="outward-search" oninput="renderOutwardHistory()" placeholder="Search material or issued to…"
+            class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm mb-2">
+          <div id="outward-history-list" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- STOCK & LEDGER -->
+      <div id="view-ledger" class="space-y-5 hidden">
+        <h2 class="text-sm font-bold uppercase tracking-widest text-amber-400 flex items-center gap-2">
+          <i data-lucide="book-open" class="w-4 h-4"></i> Stock Register &amp; Ledger
+        </h2>
+
+        <!-- Stock Table -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-bold uppercase text-slate-300 tracking-widest">Current Stock</h3>
+            <select id="ledger-category-filter" onchange="renderStockLedger()" class="px-2 py-1.5 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-xs">
+              <option value="all">All Categories</option>
+              <option value="PPE">PPE</option>
+              <option value="Safety">Safety</option>
+              <option value="Civil">Civil</option>
+              <option value="Electrical">Electrical</option>
+              <option value="Tools">Tools</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-construction-border">
+            <table class="w-full text-xs">
+              <thead>
+                <tr class="bg-slate-800 text-left">
+                  <th class="px-3 py-2 font-bold text-slate-400 uppercase text-[10px]">Material</th>
+                  <th class="px-3 py-2 font-bold text-slate-400 uppercase text-[10px]">Cat.</th>
+                  <th class="px-3 py-2 font-bold text-green-400 uppercase text-[10px] text-right">In</th>
+                  <th class="px-3 py-2 font-bold text-red-400 uppercase text-[10px] text-right">Out</th>
+                  <th class="px-3 py-2 font-bold text-blue-400 uppercase text-[10px] text-right">Stock</th>
+                  <th class="px-3 py-2 font-bold text-slate-400 uppercase text-[10px]">Unit</th>
+                </tr>
+              </thead>
+              <tbody id="stock-table-body" class="divide-y divide-slate-800/60"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Material Ledger -->
+        <div>
+          <h3 class="text-xs font-bold uppercase text-slate-300 tracking-widest mb-2">Material Ledger</h3>
+          <select id="ledger-material-select" onchange="renderMaterialLedger()" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm mb-2">
+            <option value="">Select material to view ledger…</option>
+          </select>
+          <div id="material-ledger-entries"></div>
+        </div>
+      </div>
+
+      <!-- REPORTS -->
+      <div id="view-reports-store" class="space-y-4 hidden">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h2 class="text-sm font-bold uppercase tracking-widest text-purple-400 flex items-center gap-2">
+            <i data-lucide="file-bar-chart-2" class="w-4 h-4"></i> Reports
+          </h2>
+          <button onclick="downloadStoreExcel()" class="bg-green-700 hover:bg-green-800 text-white text-xs font-bold py-1.5 px-3 rounded-lg flex items-center gap-1.5 transition-colors">
+            <i data-lucide="download" class="w-3 h-3"></i> Excel
+          </button>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Month</label>
+            <select id="report-month" onchange="renderReports()" class="w-full px-2 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-xs">
+              <option value="">All</option>
+              <option value="01">Jan</option><option value="02">Feb</option><option value="03">Mar</option>
+              <option value="04">Apr</option><option value="05">May</option><option value="06">Jun</option>
+              <option value="07">Jul</option><option value="08">Aug</option><option value="09">Sep</option>
+              <option value="10">Oct</option><option value="11">Nov</option><option value="12">Dec</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Year</label>
+            <select id="report-year" onchange="renderReports()" class="w-full px-2 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-xs">
+              <option value="">All</option>
+              <option value="2025">2025</option><option value="2026">2026</option><option value="2027">2027</option><option value="2028">2028</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">View</label>
+            <select id="report-type" onchange="renderReports()" class="w-full px-2 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-xs">
+              <option value="contractor">Contractor-wise</option>
+              <option value="labour">Labour-wise</option>
+            </select>
+          </div>
+        </div>
+        <div id="report-output" class="space-y-2"></div>
+      </div>
+
+      <!-- ADMIN -->
+      <div id="view-admin-store" class="space-y-4 hidden">
+        <h2 class="text-sm font-bold uppercase tracking-widest text-construction-orange flex items-center gap-2">
+          <i data-lucide="settings" class="w-4 h-4"></i> Admin
+        </h2>
+        <div id="admin-users-section">
+          <h3 class="text-xs font-bold uppercase text-slate-300 tracking-widest mb-2">Store Users</h3>
+          <div id="store-users-list" class="space-y-2 mb-3"></div>
+          <div class="bg-slate-900 border border-construction-border rounded-xl p-4">
+            <h4 class="text-xs font-bold uppercase text-slate-400 tracking-widest mb-3">Add / Update User</h4>
+            <div class="space-y-2.5">
+              <input type="text" id="admin-username" placeholder="Username (lowercase)" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+              <input type="text" id="admin-fullname" placeholder="Full Name" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+              <select id="admin-role" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+                <option value="Store Incharge">Store Incharge</option>
+                <option value="Store Keeper">Store Keeper</option>
+              </select>
+              <input type="text" id="admin-pin" inputmode="numeric" maxlength="5" placeholder="5-digit PIN" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+              <button onclick="saveStoreUser()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg uppercase tracking-wider transition-colors">
+                Save User
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Mobile Bottom Nav -->
+    <nav id="mobile-nav" class="lg:hidden fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-construction-border flex items-center justify-around px-2 py-1 z-40 shrink-0">
+    </nav>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     MATERIAL MODAL
+═══════════════════════════════════════════════════════════ -->
+<div id="material-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+  <div class="bg-slate-900 border border-construction-border rounded-2xl p-5 w-full max-w-sm">
+    <h3 id="material-modal-title" class="text-sm font-bold uppercase text-slate-200 tracking-widest mb-4">Add Material</h3>
+    <div class="space-y-3">
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Material Name *</label>
+        <input type="text" id="mat-name" placeholder="e.g. Safety Helmet" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Category</label>
+          <select id="mat-category" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+            <option value="PPE">PPE ↔ CTO Sync</option>
+            <option value="Safety">Safety ↔ CTO Sync</option>
+            <option value="Civil">Civil</option>
+            <option value="Electrical">Electrical</option>
+            <option value="Tools">Tools</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Unit *</label>
+          <input type="text" id="mat-unit" placeholder="Nos / Pairs / Bags" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+        </div>
+      </div>
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Min Stock Alert (0 = no alert)</label>
+        <input type="number" id="mat-min-stock" min="0" placeholder="0" value="0" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
+      </div>
+      <p class="text-[9px] text-blue-400">PPE &amp; Safety categories auto-sync to CTO Connect.</p>
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeMaterialModal()" class="flex-1 py-2 bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs rounded-lg uppercase transition-colors">Cancel</button>
+        <button onclick="saveMaterial()" class="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg uppercase transition-colors">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="fixed top-4 right-4 z-[200] hidden max-w-xs w-full px-4 py-3 rounded-xl text-sm font-semibold text-white shadow-2xl"></div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════════════════════════ -->
+<script>
+// ── CONFIG ───────────────────────────────────────────────
+const SAFETY_CATEGORIES = ['PPE', 'Safety'];
+
+let db = null;
+let currentUser = null;
+let dbState = { users: [], materials: [], inward: [], outward: [] };
+let activeTab = 'dashboard';
+let matModalEditId = null;
+let matCurrentFilter = 'all';
+
+// Default materials (pre-loaded on first run)
+const DEFAULT_USERS = [
+  { id: 'str-0', username: 'storeincharge', fullname: 'Store Incharge', role: 'Store Incharge', pin: '33333' },
+  { id: 'str-1', username: 'storekeeper',   fullname: 'Store Keeper',   role: 'Store Keeper',   pin: '44444' },
+];
+const DEFAULT_MATERIALS = [
+  // PPE — syncs to CTO Connect
+  { id: 'm-1',  name: 'Safety Helmet',          category: 'PPE',    unit: 'Nos',   minStock: 10 },
+  { id: 'm-2',  name: 'Safety Shoes',            category: 'PPE',    unit: 'Pairs', minStock: 5  },
+  { id: 'm-3',  name: 'Safety Vest / Jacket',    category: 'PPE',    unit: 'Nos',   minStock: 10 },
+  { id: 'm-4',  name: 'Hand Gloves',             category: 'PPE',    unit: 'Pairs', minStock: 20 },
+  { id: 'm-5',  name: 'Safety Goggles',          category: 'PPE',    unit: 'Nos',   minStock: 10 },
+  { id: 'm-6',  name: 'Dust Mask / N95',         category: 'PPE',    unit: 'Nos',   minStock: 50 },
+  { id: 'm-7',  name: 'Ear Muffs / Ear Plugs',  category: 'PPE',    unit: 'Nos',   minStock: 20 },
+  { id: 'm-8',  name: 'Full Body Harness',       category: 'PPE',    unit: 'Nos',   minStock: 5  },
+  { id: 'm-9',  name: 'Safety Belt / Lanyard',   category: 'PPE',    unit: 'Nos',   minStock: 5  },
+  { id: 'm-10', name: 'Reflective Safety Jacket',category: 'PPE',    unit: 'Nos',   minStock: 10 },
+  { id: 'm-11', name: 'Face Shield',             category: 'PPE',    unit: 'Nos',   minStock: 5  },
+  // Safety — also syncs to CTO Connect
+  { id: 'm-12', name: 'First Aid Kit',           category: 'Safety', unit: 'Kit',   minStock: 2  },
+  { id: 'm-13', name: 'Fire Extinguisher',       category: 'Safety', unit: 'Nos',   minStock: 2  },
+  { id: 'm-14', name: 'Caution Tape / Barricade',category: 'Safety', unit: 'Roll',  minStock: 5  },
+  { id: 'm-15', name: 'Safety Signage',          category: 'Safety', unit: 'Nos',   minStock: 5  },
+  { id: 'm-16', name: 'Safety Net',              category: 'Safety', unit: 'Sqm',   minStock: 0  },
+  // Civil
+  { id: 'm-20', name: 'Cement',                  category: 'Civil',  unit: 'Bags',  minStock: 0  },
+  { id: 'm-21', name: 'Marble Tiles',            category: 'Civil',  unit: 'Sqft',  minStock: 0  },
+  { id: 'm-22', name: 'Sand',                    category: 'Civil',  unit: 'Cu.ft', minStock: 0  },
+  { id: 'm-23', name: 'Steel Rods',              category: 'Civil',  unit: 'Nos',   minStock: 0  },
+  // Electrical
+  { id: 'm-30', name: 'Extension Cord',          category: 'Electrical', unit: 'Nos', minStock: 0 },
+  // Tools
+  { id: 'm-40', name: 'Hand Tools Set',          category: 'Tools',  unit: 'Set',   minStock: 0  },
+];
+
+// ── FIREBASE ─────────────────────────────────────────────
+function initFirebase() {
+  const apiKey    = document.getElementById('fb-apiKey').value.trim();
+  const authDomain= document.getElementById('fb-authDomain').value.trim();
+  const projectId = document.getElementById('fb-projectId').value.trim();
+  if (!apiKey || !projectId) { showToast('Enter API Key and Project ID.', 'error'); return; }
+  try {
+    if (!firebase.apps.length) firebase.initializeApp({ apiKey, authDomain, projectId });
+    db = firebase.firestore();
+    localStorage.setItem('cpspl_store_fb', JSON.stringify({ apiKey, authDomain, projectId }));
+    startFirestore();
+  } catch(e) { showToast('Firebase error: ' + e.message, 'error'); }
+}
+
+function startFirestore() {
+  document.getElementById('view-firebase-setup').classList.add('hidden');
+  document.getElementById('view-login').classList.remove('hidden');
+
+  db.collection('cpspl_store').doc('state').onSnapshot(snap => {
+    if (!snap.exists) {
+      // First run — write defaults
+      db.collection('cpspl_store').doc('state').set({
+        users: DEFAULT_USERS, materials: DEFAULT_MATERIALS,
+        inward: [], outward: [],
+        safetyStock: { lastSync: new Date().toISOString(), items: [] }
+      });
+      return;
+    }
+    const d = snap.data();
+    dbState.users     = d.users     || DEFAULT_USERS;
+    dbState.materials = d.materials || DEFAULT_MATERIALS;
+    dbState.inward    = d.inward    || [];
+    dbState.outward   = d.outward   || [];
+    setStatus(true);
+    if (currentUser) refreshCurrentTab();
+  }, () => setStatus(false));
+}
+
+function setStatus(ok) {
+  ['firebase-status-dot','firebase-status-dot-m'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.background = ok ? '#22c55e' : '#ef4444';
+  });
+  const t = document.getElementById('firebase-status-txt');
+  if (t) t.textContent = ok ? 'Firebase connected' : 'Connection error';
+}
+
+function pushToFirebase(update) {
+  if (!db) return;
+  db.collection('cpspl_store').doc('state').update(update)
+    .then(syncSafetyStock)
+    .catch(e => showToast('Save failed: ' + e.message, 'error'));
+}
+
+// Safety-category stock is written back to Firestore so CTO Connect can read it
+function syncSafetyStock() {
+  const safetyMats = dbState.materials.filter(m => SAFETY_CATEGORIES.includes(m.category));
+  const items = safetyMats.map(m => {
+    const totalIn  = dbState.inward .filter(e => e.materialId === m.id).reduce((s,e) => s + Number(e.qty || 0), 0);
+    const totalOut = dbState.outward.filter(e => e.materialId === m.id).reduce((s,e) => s + Number(e.qty || 0), 0);
+    const stock    = Math.max(0, totalIn - totalOut);
+    return { id: m.id, name: m.name, category: m.category, unit: m.unit, totalIn, totalOut, stock, minStock: m.minStock || 0, lowStock: stock <= (m.minStock || 0) && m.minStock > 0 };
+  });
+  if (db) db.collection('cpspl_store').doc('state').update({ safetyStock: { lastSync: new Date().toISOString(), items } });
+}
+
+// ── AUTH ─────────────────────────────────────────────────
+function triggerLogin() {
+  const u = document.getElementById('login-username').value.trim().toLowerCase();
+  const p = document.getElementById('login-pin').value.trim();
+  if (!dbState.users.length) { showToast('Loading… please wait.', 'error'); return; }
+  const user = dbState.users.find(x => x.username.toLowerCase() === u && String(x.pin) === p);
+  if (!user) { showToast('Invalid username or PIN.', 'error'); return; }
+  authenticateSession(user);
+}
+
+function authenticateSession(user) {
+  currentUser = user;
+  document.getElementById('view-login').classList.add('hidden');
+  document.getElementById('view-app').classList.remove('hidden');
+  document.getElementById('sidebar-user-name').textContent = user.fullname;
+  document.getElementById('sidebar-user-role').textContent = user.role;
+  document.getElementById('mobile-user-label').textContent = user.role;
+  buildDynamicNavs();
+  switchTab('dashboard');
+}
+
+function logoutUser() {
+  currentUser = null;
+  document.getElementById('view-app').classList.add('hidden');
+  document.getElementById('view-login').classList.remove('hidden');
+  ['login-username','login-pin'].forEach(id => document.getElementById(id).value = '');
+}
+
+// ── NAVIGATION ───────────────────────────────────────────
+function buildDynamicNavs() {
+  const isIncharge = currentUser.role === 'Store Incharge';
+  const navItems = [
+    { id: 'dashboard',      icon: 'layout-dashboard',   label: 'Dashboard',      mLabel: 'Home'    },
+    { id: 'materials',      icon: 'package',             label: 'Materials',      mLabel: 'Items'   },
+    { id: 'inward',         icon: 'arrow-down-to-line',  label: 'Inward (GRN)',   mLabel: 'Inward'  },
+    { id: 'outward',        icon: 'arrow-up-from-line',  label: 'Outward / Issue',mLabel: 'Outward' },
+    { id: 'ledger',         icon: 'book-open',           label: 'Stock & Ledger', mLabel: 'Ledger'  },
+    { id: 'reports-store',  icon: 'file-bar-chart-2',    label: 'Reports',        mLabel: 'Reports' },
+  ];
+  if (isIncharge) navItems.push({ id: 'admin-store', icon: 'settings', label: 'Admin', mLabel: 'Admin' });
+
+  document.getElementById('desktop-sidebar-nav').innerHTML = navItems.map(n => `
+    <button onclick="switchTab('${n.id}')" data-tab-desktop="${n.id}"
+      class="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm text-left font-medium transition-all text-slate-300 hover:bg-slate-800">
+      <i data-lucide="${n.icon}" class="w-4 h-4 shrink-0"></i><span>${n.label}</span>
+    </button>`).join('');
+
+  // Mobile: show first 5 only (screen space)
+  const mobileItems = navItems.slice(0, 5);
+  document.getElementById('mobile-nav').innerHTML = mobileItems.map(n => `
+    <button onclick="switchTab('${n.id}')" data-tab-mobile="${n.id}"
+      class="flex flex-col items-center justify-center text-slate-400 hover:text-blue-400 transition-all py-1 px-2.5">
+      <i data-lucide="${n.icon}" class="w-5 h-5 mb-0.5"></i>
+      <span class="text-[9px] font-medium">${n.mLabel}</span>
+    </button>`).join('');
+
+  lucide.createIcons();
+}
+
+function switchTab(tabId) {
+  if (!currentUser) return;
+  activeTab = tabId;
+  ['dashboard','materials','inward','outward','ledger','reports-store','admin-store'].forEach(v => {
+    const el = document.getElementById('view-' + v);
+    if (el) el.classList.add('hidden');
+  });
+  const target = document.getElementById('view-' + tabId);
+  if (target) target.classList.remove('hidden');
+  document.querySelectorAll('[data-tab-desktop]').forEach(b => {
+    const active = b.getAttribute('data-tab-desktop') === tabId;
+    b.classList.toggle('text-blue-400', active);
+    b.classList.toggle('bg-slate-800', active);
+  });
+  document.querySelectorAll('[data-tab-mobile]').forEach(b => {
+    b.classList.toggle('text-blue-400', b.getAttribute('data-tab-mobile') === tabId);
+  });
+  refreshCurrentTab();
+  lucide.createIcons();
+}
+
+function refreshCurrentTab() {
+  if (activeTab === 'dashboard')      renderDashboard();
+  else if (activeTab === 'materials') renderMaterialsList();
+  else if (activeTab === 'inward')    { populateMaterialDropdowns(); renderInwardHistory(); }
+  else if (activeTab === 'outward')   { populateMaterialDropdowns(); renderOutwardHistory(); }
+  else if (activeTab === 'ledger')    { renderStockLedger(); populateLedgerDropdown(); }
+  else if (activeTab === 'reports-store') renderReports();
+  else if (activeTab === 'admin-store')   renderAdminUsers();
+}
+
+// ── STOCK COMPUTATION ────────────────────────────────────
+function computeStock() {
+  return dbState.materials.map(m => {
+    const totalIn  = dbState.inward .filter(e => e.materialId === m.id).reduce((s,e) => s + Number(e.qty || 0), 0);
+    const totalOut = dbState.outward.filter(e => e.materialId === m.id).reduce((s,e) => s + Number(e.qty || 0), 0);
+    const stock    = Math.max(0, totalIn - totalOut);
+    return { ...m, totalIn, totalOut, stock, lowStock: m.minStock > 0 && stock <= m.minStock };
+  });
+}
+
+// ── DASHBOARD ────────────────────────────────────────────
+function renderDashboard() {
+  const stock = computeStock();
+  const lowItems = stock.filter(m => m.lowStock);
+  document.getElementById('dashboard-stock-cards').innerHTML = `
+    <div class="bg-slate-900 border border-construction-border rounded-xl p-3">
+      <p class="text-[9px] font-bold uppercase text-slate-400 tracking-wider mb-1">Materials</p>
+      <p class="text-2xl font-black text-blue-400">${dbState.materials.length}</p>
+      <p class="text-[9px] text-slate-500">In master list</p>
+    </div>
+    <div class="bg-slate-900 border border-construction-border rounded-xl p-3">
+      <p class="text-[9px] font-bold uppercase text-slate-400 tracking-wider mb-1">Low Stock</p>
+      <p class="text-2xl font-black text-red-400">${lowItems.length}</p>
+      <p class="text-[9px] text-slate-500">Need reorder</p>
+    </div>
+    <div class="bg-slate-900 border border-construction-border rounded-xl p-3">
+      <p class="text-[9px] font-bold uppercase text-slate-400 tracking-wider mb-1">Inward Entries</p>
+      <p class="text-2xl font-black text-green-400">${dbState.inward.length}</p>
+      <p class="text-[9px] text-slate-500">Total receipts</p>
+    </div>
+    <div class="bg-slate-900 border border-construction-border rounded-xl p-3">
+      <p class="text-[9px] font-bold uppercase text-slate-400 tracking-wider mb-1">Issues Made</p>
+      <p class="text-2xl font-black text-amber-400">${dbState.outward.length}</p>
+      <p class="text-[9px] text-slate-500">Total outward</p>
+    </div>
+  `;
+  const lowEl = document.getElementById('low-stock-list');
+  lowEl.innerHTML = lowItems.length === 0
+    ? '<p class="text-xs text-slate-500 italic">No low stock alerts 🎉</p>'
+    : lowItems.map(m => `
+      <div class="flex items-center justify-between bg-red-950/30 border border-red-900/40 rounded-lg px-3 py-2">
+        <div>
+          <p class="text-xs font-semibold text-slate-200">${m.name}</p>
+          <p class="text-[9px] text-red-400 uppercase">${m.category}</p>
+        </div>
+        <div class="text-right">
+          <p class="text-sm font-black text-red-400">${m.stock}<span class="text-[9px] font-normal ml-0.5">${m.unit}</span></p>
+          <p class="text-[9px] text-slate-500">Min: ${m.minStock}</p>
+        </div>
+      </div>`).join('');
+
+  const allTx = [
+    ...dbState.inward .map(e => ({ ...e, txType: 'IN' })),
+    ...dbState.outward.map(e => ({ ...e, txType: 'OUT' })),
+  ].sort((a,b) => b.id.localeCompare(a.id)).slice(0, 10);
+
+  const recentEl = document.getElementById('recent-transactions');
+  recentEl.innerHTML = allTx.length === 0
+    ? '<p class="text-xs text-slate-500 italic">No transactions yet.</p>'
+    : allTx.map(t => `
+      <div class="flex items-center justify-between bg-slate-900 border border-construction-border rounded-lg px-3 py-2">
+        <div class="flex items-center gap-2">
+          <span class="text-[9px] font-black px-1.5 py-0.5 rounded ${t.txType==='IN'?'bg-green-900/50 text-green-400':'bg-red-900/50 text-red-400'}">${t.txType}</span>
+          <div>
+            <p class="text-xs font-semibold text-slate-200">${t.materialName || '-'}</p>
+            <p class="text-[9px] text-slate-500">${t.date || '-'} · ${t.txType==='IN'?(t.supplier||'No supplier'):(t.issuedToName||'-')}</p>
+          </div>
+        </div>
+        <p class="text-sm font-black ${t.txType==='IN'?'text-green-400':'text-red-400'}">${t.txType==='IN'?'+':'-'}${t.qty}</p>
+      </div>`).join('');
+  lucide.createIcons();
+}
+
+// ── MATERIALS ────────────────────────────────────────────
+const CAT_COLORS = {
+  PPE: 'text-orange-400 bg-orange-900/30', Safety: 'text-red-400 bg-red-900/30',
+  Civil: 'text-amber-400 bg-amber-900/30', Electrical: 'text-yellow-400 bg-yellow-900/30',
+  Tools: 'text-blue-400 bg-blue-900/30', Other: 'text-slate-400 bg-slate-800'
+};
+
+function renderMaterialsList() {
+  const stock    = computeStock();
+  const filtered = matCurrentFilter === 'all' ? stock : stock.filter(m => m.category === matCurrentFilter);
+  document.querySelectorAll('.mat-filter-btn').forEach(b => {
+    const id = b.id.replace('mat-filter-', '');
+    const active = id === matCurrentFilter || (matCurrentFilter === 'all' && id === 'all');
+    b.className = `mat-filter-btn text-[10px] font-bold uppercase px-2.5 py-1 rounded-full ${active ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'}`;
+  });
+  const el = document.getElementById('materials-list');
+  el.innerHTML = filtered.length === 0
+    ? '<p class="text-xs text-slate-500 italic text-center py-8">No materials in this category.</p>'
+    : filtered.map(m => `
+      <div class="flex items-center justify-between bg-slate-900 border border-construction-border rounded-xl px-3 py-2.5 gap-2">
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <p class="text-sm font-semibold text-slate-100">${m.name}</p>
+            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full ${CAT_COLORS[m.category]||CAT_COLORS['Other']}">${m.category}</span>
+            ${SAFETY_CATEGORIES.includes(m.category) ? '<span class="text-[9px] font-bold text-blue-400 bg-blue-950/50 px-1.5 py-0.5 rounded">↔ CTO</span>' : ''}
+          </div>
+          <p class="text-[10px] text-slate-500 mt-0.5">Unit: ${m.unit} · Min Stock: ${m.minStock}</p>
+        </div>
+        <div class="text-right flex items-center gap-3 shrink-0">
+          <div>
+            <p class="text-sm font-black ${m.lowStock ? 'text-red-400' : 'text-green-400'}">${m.stock}</p>
+            <p class="text-[9px] text-slate-500">${m.unit}</p>
+          </div>
+          <button onclick="openMaterialModal('${m.id}')" class="text-slate-500 hover:text-blue-400 transition-all p-1">
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+          </button>
+          <button onclick="deleteMaterial('${m.id}')" class="text-slate-500 hover:text-red-400 transition-all p-1">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>`).join('');
+  lucide.createIcons();
+}
+
+function filterMaterials(cat) { matCurrentFilter = cat; renderMaterialsList(); }
+
+function openMaterialModal(editId = null) {
+  matModalEditId = editId;
+  document.getElementById('material-modal-title').textContent = editId ? 'Edit Material' : 'Add Material';
+  if (editId) {
+    const m = dbState.materials.find(x => x.id === editId);
+    if (m) {
+      document.getElementById('mat-name').value      = m.name;
+      document.getElementById('mat-category').value  = m.category;
+      document.getElementById('mat-unit').value      = m.unit;
+      document.getElementById('mat-min-stock').value = m.minStock;
+    }
+  } else {
+    document.getElementById('mat-name').value      = '';
+    document.getElementById('mat-category').value  = 'PPE';
+    document.getElementById('mat-unit').value      = '';
+    document.getElementById('mat-min-stock').value = '0';
+  }
+  document.getElementById('material-modal').classList.remove('hidden');
+}
+
+function closeMaterialModal() {
+  document.getElementById('material-modal').classList.add('hidden');
+  matModalEditId = null;
+}
+
+function saveMaterial() {
+  const name     = document.getElementById('mat-name').value.trim();
+  const category = document.getElementById('mat-category').value;
+  const unit     = document.getElementById('mat-unit').value.trim();
+  const minStock = Number(document.getElementById('mat-min-stock').value) || 0;
+  if (!name || !unit) { showToast('Enter name and unit.', 'error'); return; }
+  const mats = [...dbState.materials];
+  if (matModalEditId) {
+    const idx = mats.findIndex(m => m.id === matModalEditId);
+    if (idx >= 0) mats[idx] = { ...mats[idx], name, category, unit, minStock };
+  } else {
+    mats.push({ id: 'm-' + Date.now(), name, category, unit, minStock });
+  }
+  dbState.materials = mats;
+  pushToFirebase({ materials: mats });
+  closeMaterialModal();
+  renderMaterialsList();
+  showToast(matModalEditId ? 'Material updated!' : 'Material added!', 'success');
+}
+
+function deleteMaterial(id) {
+  if (!confirm('Delete this material? All its inward/outward records will be orphaned.')) return;
+  const mats = dbState.materials.filter(m => m.id !== id);
+  dbState.materials = mats;
+  pushToFirebase({ materials: mats });
+  renderMaterialsList();
+  showToast('Material deleted.', 'success');
+}
+
+// ── DROPDOWNS ────────────────────────────────────────────
+function populateMaterialDropdowns() {
+  const opts = '<option value="">Select material…</option>' +
+    dbState.materials.map(m => `<option value="${m.id}">${m.name} (${m.category})</option>`).join('');
+  ['inward-material','outward-material'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = opts;
+  });
+  const today = new Date().toISOString().split('T')[0];
+  ['inward-date','outward-date'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && !el.value) el.value = today;
+  });
+}
+
+function showCurrentStock() {
+  const matId = document.getElementById('outward-material').value;
+  const hint  = document.getElementById('current-stock-hint');
+  if (!matId) { hint.classList.add('hidden'); return; }
+  const stock = computeStock().find(s => s.id === matId);
+  if (stock) {
+    hint.textContent = `Available stock: ${stock.stock} ${stock.unit}`;
+    hint.classList.remove('hidden');
+  }
+}
+
+// ── INWARD ───────────────────────────────────────────────
+function submitInward(e) {
+  e.preventDefault();
+  const matId = document.getElementById('inward-material').value;
+  const mat   = dbState.materials.find(m => m.id === matId);
+  if (!mat) { showToast('Select a material.', 'error'); return; }
+  const qty = Number(document.getElementById('inward-qty').value);
+  if (qty <= 0) { showToast('Enter valid quantity.', 'error'); return; }
+  const entry = {
+    id: 'in-' + Date.now(),
+    date: document.getElementById('inward-date').value,
+    materialId: matId, materialName: mat.name, materialCategory: mat.category, unit: mat.unit,
+    qty,
+    supplier: document.getElementById('inward-supplier').value.trim(),
+    grn: document.getElementById('inward-grn').value.trim(),
+    bill: document.getElementById('inward-bill').value.trim(),
+    remarks: document.getElementById('inward-remarks').value.trim(),
+    addedBy: currentUser.fullname, addedAt: new Date().toISOString(),
+  };
+  const updated = [...dbState.inward, entry];
+  dbState.inward = updated;
+  pushToFirebase({ inward: updated });
+  document.getElementById('inward-form').reset();
+  populateMaterialDropdowns();
+  renderInwardHistory();
+  showToast('Inward entry saved!', 'success');
+}
+
+function renderInwardHistory() {
+  const q = (document.getElementById('inward-search')?.value || '').toLowerCase();
+  const list = [...dbState.inward]
+    .filter(e => !q || (e.materialName||'').toLowerCase().includes(q) || (e.supplier||'').toLowerCase().includes(q))
+    .sort((a,b) => b.id.localeCompare(a.id));
+  const el = document.getElementById('inward-history-list');
+  el.innerHTML = list.length === 0
+    ? '<p class="text-xs text-slate-500 italic text-center py-6">No inward entries.</p>'
+    : list.map(e => `
+      <div class="flex items-center gap-2 bg-slate-900 border border-construction-border rounded-xl px-3 py-2.5">
+        <span class="text-[9px] font-black bg-green-900/50 text-green-400 px-1.5 py-0.5 rounded shrink-0">IN</span>
+        <div class="flex-1 min-w-0">
+          <p class="text-xs font-semibold text-slate-200 truncate">${e.materialName}</p>
+          <p class="text-[9px] text-slate-500">${e.date} · ${e.supplier||'No supplier'} · GRN: ${e.grn||'—'}</p>
+        </div>
+        <p class="text-sm font-black text-green-400 shrink-0">+${e.qty} <span class="text-[9px] font-normal text-slate-500">${e.unit}</span></p>
+        <button onclick="deleteInward('${e.id}')" class="text-slate-600 hover:text-red-400 transition-all shrink-0">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>`).join('');
+  lucide.createIcons();
+}
+
+function deleteInward(id) {
+  if (!confirm('Delete this inward entry?')) return;
+  const updated = dbState.inward.filter(e => e.id !== id);
+  dbState.inward = updated;
+  pushToFirebase({ inward: updated });
+  renderInwardHistory();
+  showToast('Entry deleted.', 'success');
+}
+
+// ── OUTWARD ──────────────────────────────────────────────
+function toggleOutwardType() {
+  const type = document.getElementById('outward-issue-type').value;
+  document.getElementById('outward-contractor-fields').classList.toggle('hidden', type !== 'Contractor');
+  document.getElementById('outward-labour-fields').classList.toggle('hidden', type !== 'Labour');
+}
+
+function submitOutward(e) {
+  e.preventDefault();
+  const matId = document.getElementById('outward-material').value;
+  const mat   = dbState.materials.find(m => m.id === matId);
+  if (!mat) { showToast('Select a material.', 'error'); return; }
+  const qty = Number(document.getElementById('outward-qty').value);
+  if (qty <= 0) { showToast('Enter valid quantity.', 'error'); return; }
+  const stockItem = computeStock().find(s => s.id === matId);
+  if (stockItem && qty > stockItem.stock) {
+    showToast(`Insufficient stock! Available: ${stockItem.stock} ${mat.unit}`, 'error'); return;
+  }
+  const issueType     = document.getElementById('outward-issue-type').value;
+  const issuedToName  = issueType === 'Contractor'
+    ? document.getElementById('outward-contractor').value.trim()
+    : document.getElementById('outward-labour-name').value.trim();
+  if (!issuedToName) { showToast(`Enter ${issueType === 'Contractor' ? 'contractor' : 'labour'} name.`, 'error'); return; }
+  const entry = {
+    id: 'out-' + Date.now(),
+    date: document.getElementById('outward-date').value,
+    materialId: matId, materialName: mat.name, materialCategory: mat.category, unit: mat.unit,
+    qty, issuedToType: issueType, issuedToName,
+    labourId: issueType === 'Labour' ? document.getElementById('outward-labour-id').value.trim() : '',
+    purpose: document.getElementById('outward-purpose').value.trim(),
+    issuedBy: currentUser.fullname, issuedAt: new Date().toISOString(),
+  };
+  const updated = [...dbState.outward, entry];
+  dbState.outward = updated;
+  pushToFirebase({ outward: updated });
+  document.getElementById('outward-form').reset();
+  toggleOutwardType();
+  document.getElementById('current-stock-hint').classList.add('hidden');
+  populateMaterialDropdowns();
+  renderOutwardHistory();
+  showToast('Issue entry saved!', 'success');
+}
+
+function renderOutwardHistory() {
+  const q = (document.getElementById('outward-search')?.value || '').toLowerCase();
+  const list = [...dbState.outward]
+    .filter(e => !q || (e.materialName||'').toLowerCase().includes(q) || (e.issuedToName||'').toLowerCase().includes(q))
+    .sort((a,b) => b.id.localeCompare(a.id));
+  const el = document.getElementById('outward-history-list');
+  el.innerHTML = list.length === 0
+    ? '<p class="text-xs text-slate-500 italic text-center py-6">No issue entries.</p>'
+    : list.map(e => `
+      <div class="flex items-center gap-2 bg-slate-900 border border-construction-border rounded-xl px-3 py-2.5">
+        <span class="text-[9px] font-black bg-red-900/50 text-red-400 px-1.5 py-0.5 rounded shrink-0">OUT</span>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <p class="text-xs font-semibold text-slate-200">${e.materialName}</p>
+            <span class="text-[9px] font-bold uppercase ${e.issuedToType==='Contractor'?'text-amber-400':'text-blue-400'}">${e.issuedToType}</span>
+          </div>
+          <p class="text-[9px] text-slate-500">${e.date} → ${e.issuedToName||'—'} ${e.purpose?'· '+e.purpose:''}</p>
+        </div>
+        <p class="text-sm font-black text-red-400 shrink-0">-${e.qty} <span class="text-[9px] font-normal text-slate-500">${e.unit}</span></p>
+        <button onclick="deleteOutward('${e.id}')" class="text-slate-600 hover:text-red-400 transition-all shrink-0">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>`).join('');
+  lucide.createIcons();
+}
+
+function deleteOutward(id) {
+  if (!confirm('Delete this issue entry?')) return;
+  const updated = dbState.outward.filter(e => e.id !== id);
+  dbState.outward = updated;
+  pushToFirebase({ outward: updated });
+  renderOutwardHistory();
+  showToast('Entry deleted.', 'success');
+}
+
+// ── STOCK & LEDGER ───────────────────────────────────────
+function renderStockLedger() {
+  const catF    = document.getElementById('ledger-category-filter')?.value || 'all';
+  const stock   = computeStock();
+  const filtered= catF === 'all' ? stock : stock.filter(m => m.category === catF);
+  const tbody   = document.getElementById('stock-table-body');
+  tbody.innerHTML = filtered.length === 0
+    ? '<tr><td colspan="6" class="p-4 text-center text-xs text-slate-500">No materials.</td></tr>'
+    : filtered.map(m => `
+      <tr class="hover:bg-slate-800/40 ${m.lowStock ? 'bg-red-950/10' : ''}">
+        <td class="px-3 py-2 text-xs text-slate-200">${m.name}</td>
+        <td class="px-3 py-2 text-[9px] text-slate-400 uppercase">${m.category}</td>
+        <td class="px-3 py-2 text-xs text-green-400 text-right font-semibold">${m.totalIn}</td>
+        <td class="px-3 py-2 text-xs text-red-400 text-right font-semibold">${m.totalOut}</td>
+        <td class="px-3 py-2 text-sm text-right font-black ${m.lowStock ? 'text-red-400' : 'text-blue-400'}">${m.stock}</td>
+        <td class="px-3 py-2 text-[9px] text-slate-500">${m.unit}</td>
+      </tr>`).join('');
+}
+
+function populateLedgerDropdown() {
+  const sel = document.getElementById('ledger-material-select');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">Select material to view ledger…</option>' +
+    dbState.materials.map(m => `<option value="${m.id}">${m.name} (${m.category})</option>`).join('');
+}
+
+function renderMaterialLedger() {
+  const matId = document.getElementById('ledger-material-select')?.value;
+  const el    = document.getElementById('material-ledger-entries');
+  if (!matId) { el.innerHTML = ''; return; }
+  const mat  = dbState.materials.find(m => m.id === matId);
+  const ins  = dbState.inward .filter(e => e.materialId === matId).map(e => ({ ...e, type: 'IN'  }));
+  const outs = dbState.outward.filter(e => e.materialId === matId).map(e => ({ ...e, type: 'OUT' }));
+  const all  = [...ins, ...outs].sort((a,b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  if (!all.length) {
+    el.innerHTML = '<p class="text-xs text-slate-500 italic text-center py-4">No transactions for this material.</p>';
+    return;
+  }
+  let running = 0;
+  el.innerHTML = `
+    <p class="text-xs font-bold text-slate-300 mb-1">${mat?.name} — Ledger</p>
+    <div class="overflow-x-auto rounded-xl border border-construction-border">
+      <table class="w-full text-xs">
+        <thead>
+          <tr class="bg-slate-800 text-left">
+            <th class="px-3 py-2 text-[10px] font-bold text-slate-400 uppercase">Date</th>
+            <th class="px-3 py-2 text-[10px] font-bold text-slate-400 uppercase">Type</th>
+            <th class="px-3 py-2 text-[10px] font-bold text-slate-400 uppercase">Particulars</th>
+            <th class="px-3 py-2 text-[10px] font-bold text-green-400 uppercase text-right">In</th>
+            <th class="px-3 py-2 text-[10px] font-bold text-red-400 uppercase text-right">Out</th>
+            <th class="px-3 py-2 text-[10px] font-bold text-blue-400 uppercase text-right">Bal.</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800/60">
+          ${all.map(e => {
+            const qty = Number(e.qty);
+            if (e.type === 'IN') running += qty;
+            else running = Math.max(0, running - qty);
+            const particulars = e.type === 'IN'
+              ? (e.supplier || 'Received') + (e.grn ? ` · ${e.grn}` : '')
+              : (e.issuedToName || '—') + ` (${e.issuedToType})` + (e.purpose ? ` · ${e.purpose}` : '');
+            return `
+              <tr>
+                <td class="px-3 py-1.5 text-slate-400 whitespace-nowrap">${e.date}</td>
+                <td class="px-3 py-1.5">
+                  <span class="text-[9px] font-black px-1 py-0.5 rounded ${e.type==='IN'?'bg-green-900/50 text-green-400':'bg-red-900/50 text-red-400'}">${e.type}</span>
+                </td>
+                <td class="px-3 py-1.5 text-slate-300 max-w-[180px] truncate">${particulars}</td>
+                <td class="px-3 py-1.5 text-green-400 text-right font-semibold">${e.type==='IN' ? qty : ''}</td>
+                <td class="px-3 py-1.5 text-red-400 text-right font-semibold">${e.type==='OUT' ? qty : ''}</td>
+                <td class="px-3 py-1.5 text-blue-400 text-right font-black">${running}</td>
+              </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+// ── REPORTS ──────────────────────────────────────────────
+function renderReports() {
+  const month = document.getElementById('report-month')?.value || '';
+  const year  = document.getElementById('report-year')?.value  || '';
+  const type  = document.getElementById('report-type')?.value  || 'contractor';
+  let items   = [...dbState.outward];
+  if (month) items = items.filter(e => e.date && e.date.split('-')[1] === month);
+  if (year)  items = items.filter(e => e.date && e.date.split('-')[0] === year);
+  items = items.filter(e => e.issuedToType === (type === 'contractor' ? 'Contractor' : 'Labour'));
+  const groups = {};
+  items.forEach(e => {
+    const key = e.issuedToName || 'Unknown';
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(e);
+  });
+  const el = document.getElementById('report-output');
+  if (!Object.keys(groups).length) {
+    el.innerHTML = '<p class="text-xs text-slate-500 italic text-center py-6">No data for selected filters.</p>';
+    return;
+  }
+  el.innerHTML = Object.entries(groups).map(([name, entries]) => `
+    <div class="bg-slate-900 border border-construction-border rounded-xl p-3">
+      <div class="flex items-center justify-between mb-2">
+        <p class="text-xs font-bold text-slate-200">${name}</p>
+        <span class="text-[9px] text-slate-400">${entries.length} issue(s)</span>
+      </div>
+      <table class="w-full text-xs">
+        <thead>
+          <tr class="text-left border-b border-slate-800">
+            <th class="pb-1.5 text-[9px] font-bold text-slate-500 uppercase">Date</th>
+            <th class="pb-1.5 text-[9px] font-bold text-slate-500 uppercase">Material</th>
+            <th class="pb-1.5 text-[9px] font-bold text-slate-500 uppercase text-right">Qty</th>
+            <th class="pb-1.5 text-[9px] font-bold text-slate-500 uppercase">Unit</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800/60">
+          ${entries.map(e => `
+            <tr>
+              <td class="py-1 text-slate-400 whitespace-nowrap">${e.date}</td>
+              <td class="py-1 text-slate-300">${e.materialName}</td>
+              <td class="py-1 text-red-400 font-semibold text-right">${e.qty}</td>
+              <td class="py-1 text-slate-500">${e.unit}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`).join('');
+}
+
+// ── EXCEL ────────────────────────────────────────────────
+function downloadStoreExcel() {
+  const month = document.getElementById('report-month')?.value || '';
+  const year  = document.getElementById('report-year')?.value  || '';
+  const MN    = ['','January','February','March','April','May','June','July','August','September','October','November','December'];
+  const label = (month ? MN[Number(month)] : 'All Months') + (year ? ` ${year}` : '');
+  const wb    = XLSX.utils.book_new();
+
+  // Sheet 1: Stock Summary
+  const stock = computeStock();
+  const ws1   = XLSX.utils.aoa_to_sheet([
+    [`Store Stock Summary — ${label}`],
+    ['CTO Project | Chettinad Products and Services Pvt. Ltd.'],
+    [],
+    ['Material','Category','Total Received','Total Issued','Current Stock','Unit','Min Stock','Status'],
+    ...stock.map(m => [m.name, m.category, m.totalIn, m.totalOut, m.stock, m.unit, m.minStock, m.lowStock ? 'LOW STOCK ⚠' : 'OK'])
+  ]);
+  ws1['!cols'] = [{wch:26},{wch:12},{wch:16},{wch:14},{wch:14},{wch:8},{wch:11},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, ws1, 'Stock Summary');
+
+  // Sheet 2: Inward Register
+  let inItems = [...dbState.inward];
+  if (month) inItems = inItems.filter(e => e.date?.split('-')[1] === month);
+  if (year)  inItems = inItems.filter(e => e.date?.split('-')[0] === year);
+  inItems.sort((a,b) => a.date.localeCompare(b.date));
+  const ws2 = XLSX.utils.aoa_to_sheet([
+    [`Inward Register — ${label}`],[],
+    ['Date','Material','Category','Qty','Unit','Supplier','GRN / Challan','Bill / Invoice','Remarks','Added By'],
+    ...inItems.map(e => [e.date, e.materialName, e.materialCategory, e.qty, e.unit, e.supplier, e.grn, e.bill, e.remarks, e.addedBy])
+  ]);
+  ws2['!cols'] = [{wch:12},{wch:26},{wch:12},{wch:7},{wch:7},{wch:22},{wch:16},{wch:16},{wch:22},{wch:18}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Inward Register');
+
+  // Sheet 3: Contractor Issue
+  let outItems = [...dbState.outward];
+  if (month) outItems = outItems.filter(e => e.date?.split('-')[1] === month);
+  if (year)  outItems = outItems.filter(e => e.date?.split('-')[0] === year);
+  outItems.sort((a,b) => a.date.localeCompare(b.date));
+  const contractorOut = outItems.filter(e => e.issuedToType === 'Contractor');
+  const ws3 = XLSX.utils.aoa_to_sheet([
+    [`Contractor-wise Issue Register — ${label}`],[],
+    ['Date','Material','Category','Qty','Unit','Issued To (Contractor)','Purpose','Issued By'],
+    ...contractorOut.map(e => [e.date, e.materialName, e.materialCategory, e.qty, e.unit, e.issuedToName, e.purpose, e.issuedBy])
+  ]);
+  ws3['!cols'] = [{wch:12},{wch:26},{wch:12},{wch:7},{wch:7},{wch:26},{wch:22},{wch:18}];
+  XLSX.utils.book_append_sheet(wb, ws3, 'Contractor Issue');
+
+  // Sheet 4: Labour Issue
+  const labourOut = outItems.filter(e => e.issuedToType === 'Labour');
+  const ws4 = XLSX.utils.aoa_to_sheet([
+    [`Labour-wise Issue Register — ${label}`],[],
+    ['Date','Material','Category','Qty','Unit','Labour Name','Badge / ID','Purpose','Issued By'],
+    ...labourOut.map(e => [e.date, e.materialName, e.materialCategory, e.qty, e.unit, e.issuedToName, e.labourId, e.purpose, e.issuedBy])
+  ]);
+  ws4['!cols'] = [{wch:12},{wch:26},{wch:12},{wch:7},{wch:7},{wch:22},{wch:12},{wch:22},{wch:18}];
+  XLSX.utils.book_append_sheet(wb, ws4, 'Labour Issue');
+
+  XLSX.writeFile(wb, `Store_Report_${label.replace(/\s+/g,'_')}.xlsx`);
+  showToast('Excel report downloaded!', 'success');
+}
+
+// ── ADMIN ────────────────────────────────────────────────
+function renderAdminUsers() {
+  if (currentUser.role !== 'Store Incharge') {
+    document.getElementById('admin-users-section').innerHTML = '<p class="text-xs text-slate-500 italic">Admin access is restricted to Store Incharge.</p>';
+    return;
+  }
+  document.getElementById('store-users-list').innerHTML = dbState.users.map(u => `
+    <div class="flex items-center justify-between bg-slate-900 border border-construction-border rounded-lg px-3 py-2">
+      <div>
+        <p class="text-xs font-semibold text-slate-200">${u.fullname}</p>
+        <p class="text-[9px] text-blue-400 uppercase">${u.username} · ${u.role}</p>
+      </div>
+      <span class="text-[9px] font-bold text-slate-500">PIN: ${u.pin}</span>
+    </div>`).join('');
+}
+
+function saveStoreUser() {
+  const username = document.getElementById('admin-username').value.trim().toLowerCase();
+  const fullname = document.getElementById('admin-fullname').value.trim();
+  const role     = document.getElementById('admin-role').value;
+  const pin      = document.getElementById('admin-pin').value.trim();
+  if (!username || !fullname || pin.length !== 5 || isNaN(Number(pin))) {
+    showToast('Fill all fields. PIN must be exactly 5 digits.', 'error'); return;
+  }
+  const users   = [...dbState.users];
+  const existing= users.findIndex(u => u.username === username);
+  if (existing >= 0) { users[existing] = { ...users[existing], fullname, role, pin }; }
+  else { users.push({ id: 'str-' + Date.now(), username, fullname, role, pin }); }
+  dbState.users = users;
+  pushToFirebase({ users });
+  renderAdminUsers();
+  ['admin-username','admin-fullname','admin-pin'].forEach(id => document.getElementById(id).value = '');
+  showToast('User saved!', 'success');
+}
+
+// ── TOAST ────────────────────────────────────────────────
+function showToast(msg, type = 'info') {
+  const t = document.getElementById('toast');
+  const c = { success: 'bg-green-700', error: 'bg-red-700', info: 'bg-blue-700' };
+  t.className = `fixed top-4 right-4 z-[200] max-w-xs w-full px-4 py-3 rounded-xl text-sm font-semibold text-white shadow-2xl ${c[type]||c.info}`;
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.add('hidden'), 3500);
+}
+
+// ── STARTUP ──────────────────────────────────────────────
+window.addEventListener('load', () => {
+  lucide.createIcons();
+  const saved = localStorage.getItem('cpspl_store_fb');
+  if (saved) {
+    try {
+      const cfg = JSON.parse(saved);
+      if (cfg.apiKey && cfg.projectId) {
+        document.getElementById('fb-apiKey').value     = cfg.apiKey;
+        document.getElementById('fb-authDomain').value = cfg.authDomain || '';
+        document.getElementById('fb-projectId').value  = cfg.projectId;
+        if (!firebase.apps.length) firebase.initializeApp(cfg);
+        db = firebase.firestore();
+        startFirestore();
+        return;
+      }
+    } catch {}
+  }
+  document.getElementById('view-firebase-setup').classList.remove('hidden');
+});
+</script>
+</body>
+</html>
