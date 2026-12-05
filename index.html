@@ -37,7 +37,7 @@
 <!-- ═══════════════════════════════════════════════════════════
      FIREBASE SETUP SCREEN
 ═══════════════════════════════════════════════════════════ -->
-<div id="view-firebase-setup" class="hidden min-h-screen flex items-center justify-center p-4">
+<div id="view-firebase-setup" class="min-h-screen flex items-center justify-center p-4">
   <div class="w-full max-w-md bg-slate-900 border border-construction-border rounded-2xl p-6 space-y-4">
     <div class="text-center">
       <div class="w-12 h-12 bg-blue-500/20 rounded-xl flex items-center justify-center mx-auto mb-3">
@@ -1275,10 +1275,10 @@ function showToast(msg, type = 'info') {
 
 // ── STARTUP ──────────────────────────────────────────────
 window.addEventListener('load', () => {
-  lucide.createIcons();
-  const saved = localStorage.getItem('cpspl_store_fb');
-  if (saved) {
-    try {
+  try { lucide.createIcons(); } catch(e) {}
+  try {
+    const saved = localStorage.getItem('cpspl_store_fb');
+    if (saved) {
       const cfg = JSON.parse(saved);
       if (cfg.apiKey && cfg.projectId) {
         document.getElementById('fb-apiKey').value     = cfg.apiKey;
@@ -1289,9 +1289,10 @@ window.addEventListener('load', () => {
         startFirestore();
         return;
       }
-    } catch {}
-  }
-  document.getElementById('view-firebase-setup').classList.remove('hidden');
+    }
+  } catch(e) {}
+  // Show setup form (already visible by default, just ensure it)
+  document.getElementById('view-firebase-setup').style.display = '';
 });
 </script>
 </body>
