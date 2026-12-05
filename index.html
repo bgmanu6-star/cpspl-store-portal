@@ -601,16 +601,34 @@ function pushToFirebase(update) {
     .catch(e => showToast('Save failed: ' + e.message, 'error'));
 }
 
-// Safety-category stock is written back to Firestore so CTO Connect can read it
+// Safety-category stock + issues written back to Firestore so CTO Connect can read it
 function syncSafetyStock() {
   const safetyMats = dbState.materials.filter(m => SAFETY_CATEGORIES.includes(m.category));
+  const safetyMatIds = new Set(safetyMats.map(m => m.id));
+
   const items = safetyMats.map(m => {
     const totalIn  = dbState.inward .filter(e => e.materialId === m.id).reduce((s,e) => s + Number(e.qty || 0), 0);
     const totalOut = dbState.outward.filter(e => e.materialId === m.id).reduce((s,e) => s + Number(e.qty || 0), 0);
     const stock    = Math.max(0, totalIn - totalOut);
     return { id: m.id, name: m.name, category: m.category, unit: m.unit, totalIn, totalOut, stock, minStock: m.minStock || 0, lowStock: stock <= (m.minStock || 0) && m.minStock > 0 };
   });
-  if (db) db.collection('cpspl_store').doc('state').update({ safetyStock: { lastSync: new Date().toISOString(), items } });
+
+  // Sync last 90 days of outward issues for safety materials
+  const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 90);
+  const safetyIssues = dbState.outward
+    .filter(e => safetyMatIds.has(e.materialId) && (!e.date || new Date(e.date) >= cutoff))
+    .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))
+    .slice(0, 200)
+    .map(e => ({
+      id: e.id, date: e.date, materialName: e.materialName, materialCategory: e.materialCategory,
+      unit: e.unit, qty: e.qty, issuedToType: e.issuedToType, issuedToName: e.issuedToName,
+      labourId: e.labourId || '', purpose: e.purpose || '', issuedBy: e.issuedBy || '',
+    }));
+
+  if (db) db.collection('cpspl_store').doc('state').update({
+    safetyStock:  { lastSync: new Date().toISOString(), items },
+    safetyIssues: { lastSync: new Date().toISOString(), entries: safetyIssues },
+  });
 }
 
 // ── AUTH ─────────────────────────────────────────────────
