@@ -35,6 +35,7 @@
     ::-webkit-scrollbar-thumb { background: #2e3a50; border-radius: 3px; }
     input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
     .hidden { display: none !important; }
+    .side-desk { display: none; } @media (min-width: 1024px) { .side-desk { display: flex; } }
 
     .card { background: #161e2f; border: 1px solid #2e3a50; border-radius: 14px; }
     .card-soft { background: #111827; border: 1px solid #263145; border-radius: 12px; }
@@ -148,7 +149,7 @@
 <div id="view-app" class="hidden flex h-screen overflow-hidden">
 
   <!-- Desktop sidebar -->
-  <aside class="hidden lg:flex flex-col w-60 bg-construction-cardBg border-r border-construction-border shrink-0">
+  <aside class="side-desk flex-col w-60 bg-construction-cardBg border-r border-construction-border shrink-0">
     <div class="p-4 border-b border-construction-border">
       <div class="flex items-center gap-2.5">
         <div class="w-10 h-10 grad-orange rounded-xl flex items-center justify-center border border-orange-500/30">
@@ -269,6 +270,7 @@
           </div>
         </div>
         <div id="ctr-summary" class="grid grid-cols-3 gap-2.5"></div>
+        <p id="ctr-cto" class="text-[12px] text-slate-500 flex items-center gap-1.5"></p>
         <div id="ctr-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
         <input id="ctr-search" type="search" class="inp" placeholder="Search contractor or material…" oninput="renderContractors()">
         <div id="ctr-list" class="space-y-3"></div>
@@ -712,7 +714,7 @@ function startFirestore() {
 }
 
 // CTO Connect data (read-only): contractor names for suggestions + daily manpower for average labour count
-let ctoManpower = [], ctoCtrById = {}, ctoLoadedAt = 0;
+let ctoManpower = [], ctoCtrById = {}, ctoLoadedAt = 0, ctoStatus = 'Loading CTO Connect contractors…';
 function loadCto(force) {
   if (!db || (!force && Date.now() - ctoLoadedAt < 120000)) return;
   ctoLoadedAt = Date.now();
@@ -722,8 +724,9 @@ function loadCto(force) {
     ctoContractors = cs.map(c => c && c.name).filter(Boolean);
     ctoCtrById = {}; cs.forEach(c => { if (c && c.id) ctoCtrById[c.id] = c.name; });
     ctoManpower = d.manpower || [];
+    ctoStatus = `${ctoContractors.length} contractors from CTO Connect`;
     if (currentUser && (activeTab === 'contractors' || activeTab === 'reports')) refreshCurrentTab();
-  }).catch(() => {});
+  }).catch(e => { ctoStatus = 'Could not read CTO Connect: ' + (e && e.message ? e.message : e); ctoLoadedAt = 0; if (currentUser && activeTab === 'contractors') refreshCurrentTab(); });
 }
 // Average workers per day for a contractor over the days logged in a period ({m,y}); null if no data
 function avgWorkers(name, p) {
@@ -1175,13 +1178,14 @@ function renderContractors() {
     miniStat('users', 'purple', 'Holding now', holding.length, `of ${all.length} contractors`) +
     miniStat('package-open', 'amber', 'Item lines', holding.reduce((s, h) => s + h.lines, 0), 'in contractors’ hands') +
     miniStat('undo-2', 'green', 'Returns', dbState.returns.length, 'recorded');
+  $('ctr-cto').textContent = ctoStatus;
   $('ctr-chips').innerHTML = pillRow([{ v: 'holding', l: 'Holding now' }, { v: 'safety', l: 'Safety / PPE only' }, { v: 'all', l: 'All history' }], ctrFilter, 'setCtrFilter');
 
   const mp = curMonthP(), mpLabel = MON[+mp.m - 1] + ' ' + mp.y;
   const wk = name => { const a = avgWorkers(name, mp); return a ? `<span class="chip text-sky-300 bg-sky-500/15 inline-flex items-center gap-1"><i data-lucide="hard-hat" class="w-3 h-3"></i>Avg ${a.avg} workers/day</span>` : ''; };
   // contractors from CTO Connect that have no store activity yet (shown under "All history")
   const seen = new Set(all.map(h => norm(h.name)));
-  const idle = (ctrFilter === 'all' ? allContractorNames().filter(n => !seen.has(norm(n)) && (!q || n.toLowerCase().includes(q))) : [])
+  const idle = (ctrFilter !== 'safety' ? allContractorNames().filter(n => !seen.has(norm(n)) && (!q || n.toLowerCase().includes(q))) : [])
     .map(n => `<div class="card p-3.5 flex items-center gap-3 fade-in"><div class="w-11 h-11 rounded-xl grad-purple border border-purple-500/30 flex items-center justify-center shrink-0 text-purple-300 font-black text-base">${esc(n.charAt(0).toUpperCase())}</div>
       <div class="min-w-0 flex-1"><p class="text-sm font-bold text-slate-100 truncate">${esc(n)}</p><div class="flex gap-1 flex-wrap mt-1">${wk(n)}<span class="chip text-slate-400 bg-slate-500/15">No material issued yet</span></div></div></div>`).join('');
   if (!view.length && !idle) { $('ctr-list').innerHTML = emptyBox('users', ctrFilter === 'holding' ? 'No contractor is holding material right now.' : 'Nothing to show.'); icons(); return; }
@@ -1382,7 +1386,8 @@ function openOutward(prefillContractor) {
     ${field('Material *', `<select id="out-mat" class="inp" onchange="outMatChanged()">${materialOptions(null, '', true)}</select>`)}
     <div id="out-hint" class="hidden text-xs rounded-lg px-3 py-2 border"></div>
     ${field('Issue to', seg('out-type', [{ v: 'Contractor', l: 'Contractor', i: 'building-2' }, { v: 'Site', l: 'Other site', i: 'truck' }], 'Contractor', 'outTypeChanged()'))}
-    <div id="ob-ctr">${field('<span id="ob-ctr-lbl">Contractor *</span>', `<input id="out-ctr" class="inp" list="dl-ctr" placeholder="Contractor / company name" value="${esc(prefillContractor || '')}">`)}</div>
+    <div id="ob-ctr">${field('<span id="ob-ctr-lbl">Contractor *</span>', `<input id="out-ctr" class="inp" list="dl-ctr" placeholder="Type or tap a contractor below" value="${esc(prefillContractor || '')}">
+      <div class="flex gap-1.5 overflow-x-auto no-scrollbar pt-2 pb-1">${allContractorNames().map(n => `<button type="button" class="pill" data-n="${esc(n)}" onclick="$('out-ctr').value=this.dataset.n">${esc(n)}</button>`).join('') || '<span class="text-[12px] text-slate-500">No contractors yet — type a name.</span>'}</div>`)}</div>
     <div id="ob-site" class="hidden space-y-3">
       ${field('Destination site *', `<input id="out-site" class="inp" list="dl-sites2" placeholder="e.g. CCO Site, MRC Nagar">`)}
       <div class="grid grid-cols-2 gap-3">
