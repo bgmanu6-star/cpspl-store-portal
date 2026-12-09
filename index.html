@@ -18,6 +18,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js"></script>
   <script>
     if (window.tailwind) tailwind.config = {
       darkMode: 'class',
@@ -710,7 +711,10 @@ function startFirestore() {
     setStatus(true);
     if (currentUser) refreshCurrentTab(); else tryRestoreSession();
   }, () => setStatus(false));
-  loadCto();
+  // CTO Connect's data requires a (anonymous) sign-in — same as CTO Connect itself does
+  let authP = Promise.resolve();
+  try { if (firebase.auth) authP = firebase.auth().signInAnonymously().catch(e => { ctoStatus = 'CTO Connect sign-in failed: ' + (e && e.message || e); }); } catch (e) {}
+  authP.then(() => loadCto(true));
 }
 
 // CTO Connect data (read-only): contractor names for suggestions + daily manpower for average labour count
