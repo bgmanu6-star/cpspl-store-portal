@@ -708,6 +708,7 @@ function startFirestore() {
     dbState.contractors = d.contractors || [];
     dbState.sites     = d.sites     || [];
     dbState.lastSync  = (d.safetyStock && d.safetyStock.lastSync) || '';
+    if (d.ctoSync) applyCtoSync(d.ctoSync);
     setStatus(true);
     if (currentUser) refreshCurrentTab(); else tryRestoreSession();
   }, () => setStatus(false));
@@ -718,19 +719,29 @@ function startFirestore() {
 }
 
 // CTO Connect data (read-only): contractor names for suggestions + daily manpower for average labour count
-let ctoManpower = [], ctoCtrById = {}, ctoLoadedAt = 0, ctoStatus = 'Loading CTO Connect contractors…';
+// CTO Connect copies its contractor names + recent daily manpower into this app's own document (ctoSync)
+let ctoSyncAt = '';
+function applyCtoSync(x) {
+  const cs = (x.contractors || []).filter(c => c && c.name);
+  ctoContractors = cs.map(c => c.name);
+  ctoCtrById = {}; cs.forEach(c => { if (c.id) ctoCtrById[c.id] = c.name; });
+  ctoManpower = x.manpower || [];
+  ctoSyncAt = x.updatedAt || 'x';
+  ctoStatus = `${ctoContractors.length} contractors from CTO Connect`;
+}
+let ctoManpower = [], ctoCtrById = {}, ctoLoadedAt = 0, ctoStatus = 'Waiting for CTO Connect — open CTO Connect once (Admin/Staff login) to sync contractors.';
 function loadCto(force) {
   if (!db || (!force && Date.now() - ctoLoadedAt < 120000)) return;
   ctoLoadedAt = Date.now();
   db.collection('cpspl_safety').doc('state').get().then(s => {
-    if (!s.exists) return;
+    if (!s.exists || ctoSyncAt) return;
     const d = s.data(), cs = d.contractors || [];
     ctoContractors = cs.map(c => c && c.name).filter(Boolean);
     ctoCtrById = {}; cs.forEach(c => { if (c && c.id) ctoCtrById[c.id] = c.name; });
     ctoManpower = d.manpower || [];
     ctoStatus = `${ctoContractors.length} contractors from CTO Connect`;
     if (currentUser && (activeTab === 'contractors' || activeTab === 'reports')) refreshCurrentTab();
-  }).catch(e => { ctoStatus = 'Could not read CTO Connect: ' + (e && e.message ? e.message : e); ctoLoadedAt = 0; if (currentUser && activeTab === 'contractors') refreshCurrentTab(); });
+  }).catch(e => { ctoStatus = 'Waiting for CTO Connect — open CTO Connect once (Admin login) so it can share contractors.'; ctoLoadedAt = 0; if (currentUser && activeTab === 'contractors') refreshCurrentTab(); });
 }
 // Average workers per day for a contractor over the days logged in a period ({m,y}); null if no data
 function avgWorkers(name, p) {
