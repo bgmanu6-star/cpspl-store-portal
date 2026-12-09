@@ -234,13 +234,13 @@
         <div class="flex items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-black uppercase tracking-widest text-red-400 flex items-center gap-2"><i data-lucide="arrow-up-from-line" class="w-4 h-4"></i> Outward / Issue</h2>
-            <p class="text-[12px] text-slate-500 mt-0.5">Issue to contractor, labour or send to another site</p>
+            <p class="text-[12px] text-slate-500 mt-0.5">Issue to a contractor or send to another site</p>
           </div>
           <button onclick="openOutward()" class="btn btn-red btn-sm"><i data-lucide="plus" class="w-3.5 h-3.5"></i> New Issue</button>
         </div>
         <div id="outward-summary" class="grid grid-cols-3 gap-2.5"></div>
         <div id="outward-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
-        <input id="outward-search" type="search" class="inp" placeholder="Search material, contractor, labour, site…" oninput="renderOutward()">
+        <input id="outward-search" type="search" class="inp" placeholder="Search material, contractor, site…" oninput="renderOutward()">
         <div id="outward-list" class="space-y-2"></div>
       </div>
 
@@ -297,7 +297,7 @@
             <h2 class="text-sm font-black uppercase tracking-widest text-purple-400 flex items-center gap-2"><i data-lucide="file-bar-chart-2" class="w-4 h-4"></i> Reports</h2>
             <p class="text-[12px] text-slate-500 mt-0.5">Filter by month / year · download as Excel</p>
           </div>
-          <button onclick="downloadExcel()" class="btn btn-green btn-sm"><i data-lucide="download" class="w-3.5 h-3.5"></i> Excel (6 sheets)</button>
+          <button onclick="downloadExcel()" class="btn btn-green btn-sm"><i data-lucide="download" class="w-3.5 h-3.5"></i> Excel (all registers)</button>
         </div>
         <div class="grid grid-cols-2 gap-2.5">
           <div><label class="lbl">Month</label>
@@ -402,6 +402,13 @@ function isReturnable(m) {
 function contractorOf(e) {
   if (e.issuedToType === 'Site') return '';
   return (e.contractorName || (e.issuedToType === 'Contractor' ? e.issuedToName : '') || 'Unassigned').trim();
+}
+
+// Old versions had a separate "Labour" issue type. Labour always belongs to a contractor,
+// so it is now one type: Contractor. (Labour head-count per contractor comes from CTO Connect's daily manpower.)
+function migOut(e) {
+  if (e && e.issuedToType === 'Labour') return { ...e, issuedToType: 'Contractor', issuedToName: e.contractorName || 'Unassigned' };
+  return e;
 }
 
 function computeAll(state) {
@@ -521,10 +528,10 @@ function deriveSafety(state) {
   })).filter(h => h.items.length)
      .map(h => ({ ...h, totalInHand: r2(h.items.reduce((s, i) => s + i.inHand, 0)) }))
      .sort((a, b) => a.name.localeCompare(b.name));
-  const issues = (state.outward || []).filter(e => ids.has(e.materialId)).sort(byNewest).slice(0, 150).map(e => ({
+  const issues = (state.outward || []).map(migOut).filter(e => ids.has(e.materialId)).sort(byNewest).slice(0, 150).map(e => ({
     id: e.id, date: e.date || '', materialName: e.materialName, materialCategory: e.materialCategory, unit: e.unit, qty: e.qty,
     issuedToType: e.issuedToType || 'Contractor', issuedToName: e.issuedToName || '', contractorName: e.contractorName || '',
-    labourId: e.labourId || '', toSite: e.toSite || '', condition: e.condition || 'New', purpose: e.purpose || '' }));
+    toSite: e.toSite || '', condition: e.condition || 'New', purpose: e.purpose || '' }));
   const returns = (state.returns || []).filter(e => ids.has(e.materialId)).sort(byNewest).slice(0, 150).map(e => ({
     id: e.id, date: e.date || '', materialName: e.materialName, materialCategory: e.materialCategory, unit: e.unit, qty: e.qty,
     contractorName: e.contractorName || '', condition: e.condition, returnedBy: e.returnedBy || '', remarks: e.remarks || '' }));
@@ -693,7 +700,7 @@ function startFirestore() {
     dbState.users     = d.users && d.users.length ? d.users : DEFAULT_USERS;
     dbState.materials = d.materials || DEFAULT_MATERIALS;
     dbState.inward    = d.inward    || [];
-    dbState.outward   = d.outward   || [];
+    dbState.outward   = (d.outward || []).map(migOut);
     dbState.returns   = d.returns   || [];
     dbState.contractors = d.contractors || [];
     dbState.sites     = d.sites     || [];
@@ -701,11 +708,35 @@ function startFirestore() {
     setStatus(true);
     if (currentUser) refreshCurrentTab(); else tryRestoreSession();
   }, () => setStatus(false));
-  // Contractor names from CTO Connect — used only as typing suggestions
+  loadCto();
+}
+
+// CTO Connect data (read-only): contractor names for suggestions + daily manpower for average labour count
+let ctoManpower = [], ctoCtrById = {}, ctoLoadedAt = 0;
+function loadCto(force) {
+  if (!db || (!force && Date.now() - ctoLoadedAt < 120000)) return;
+  ctoLoadedAt = Date.now();
   db.collection('cpspl_safety').doc('state').get().then(s => {
-    if (s.exists) ctoContractors = ((s.data().contractors) || []).map(c => c && c.name).filter(Boolean);
+    if (!s.exists) return;
+    const d = s.data(), cs = d.contractors || [];
+    ctoContractors = cs.map(c => c && c.name).filter(Boolean);
+    ctoCtrById = {}; cs.forEach(c => { if (c && c.id) ctoCtrById[c.id] = c.name; });
+    ctoManpower = d.manpower || [];
+    if (currentUser && (activeTab === 'contractors' || activeTab === 'reports')) refreshCurrentTab();
   }).catch(() => {});
 }
+// Average workers per day for a contractor over the days logged in a period ({m,y}); null if no data
+function avgWorkers(name, p) {
+  let sum = 0, days = 0; const k = norm(name);
+  ctoManpower.forEach(e => {
+    if (!inPeriod(e.date, p)) return;
+    const row = (e.contractorWorkers || []).filter(w => norm(ctoCtrById[w.contractorId] || '') === k);
+    if (!row.length) return;
+    sum += row.reduce((s, w) => s + (parseInt(w.dayWorkers) || 0) + (parseInt(w.nightWorkers) || 0), 0); days++;
+  });
+  return days ? { avg: Math.round(sum / days), days } : null;
+}
+const curMonthP = () => { const t = today(); return { y: t.slice(0, 4), m: t.slice(5, 7) }; };
 
 function setStatus(ok) {
   ['firebase-status-dot', 'firebase-status-dot-m'].forEach(id => { const el = $(id); if (el) el.style.background = ok ? '#22c55e' : '#ef4444'; });
@@ -831,6 +862,7 @@ function switchTab(id) {
   });
   const nav = NAV.find(n => n.id === id); $('mobile-title').textContent = nav ? nav.m : '';
   $('main').scrollTop = 0;
+  if (id === 'contractors' || id === 'reports') loadCto();
   refreshCurrentTab();
 }
 function refreshCurrentTab() {
@@ -886,7 +918,7 @@ function txRow(e, type) {
     IN:  { icon: 'arrow-down-to-line', cls: 'text-emerald-400 bg-emerald-500/15', sign: '+', qc: 'text-emerald-400',
            sub: e.supplier || (e.source === 'Site' ? 'From site' : 'Supplier') },
     OUT: { icon: 'arrow-up-from-line', cls: 'text-red-400 bg-red-500/15', sign: '−', qc: 'text-red-400',
-           sub: e.issuedToType === 'Site' ? 'Site: ' + (e.toSite || e.issuedToName) : (e.issuedToName || '—') + (e.issuedToType === 'Labour' && e.contractorName ? ' · ' + e.contractorName : '') },
+           sub: e.issuedToType === 'Site' ? 'Site: ' + (e.toSite || e.issuedToName) : (e.issuedToName || '—') },
     RET: { icon: 'undo-2', cls: 'text-amber-400 bg-amber-500/15', sign: '+', qc: 'text-amber-400', sub: (e.contractorName || '—') },
   }[type];
   return `<div class="card-soft px-3 py-2.5 flex items-center gap-3">
@@ -1031,29 +1063,28 @@ function renderInward() {
 // ───────────────────────── OUTWARD ─────────────────────────
 let outFilter = 'all';
 function setOutFilter(v) { outFilter = v; renderOutward(); }
-function outIcon(t) { return t === 'Site' ? 'truck' : t === 'Labour' ? 'user' : 'building-2'; }
+function outIcon(t) { return t === 'Site' ? 'truck' : 'building-2'; }
 function renderOutward() {
   const q = ($('outward-search').value || '').toLowerCase();
   const mon = today().slice(0, 7);
   const m = dbState.outward.filter(e => (e.date || '').startsWith(mon));
   const n = t => m.filter(e => e.issuedToType === t).length;
   $('outward-summary').innerHTML =
-    miniStat('building-2', 'amber', 'Contractor', n('Contractor'), 'this month') +
-    miniStat('user', 'blue', 'Labour', n('Labour'), 'this month') +
-    miniStat('truck', 'purple', 'Other site', n('Site'), 'this month');
+    miniStat('building-2', 'amber', 'Contractor', n('Contractor'), 'issues this month') +
+    miniStat('truck', 'purple', 'Other site', n('Site'), 'transfers this month') +
+    miniStat('layers', 'blue', 'Total', m.length, 'entries this month');
   const all = dbState.outward;
   const cnt = t => t === 'all' ? all.length : all.filter(e => e.issuedToType === t).length;
   $('outward-chips').innerHTML = pillRow([
     { v: 'all', l: `All (${cnt('all')})` }, { v: 'Contractor', l: `Contractor (${cnt('Contractor')})` },
-    { v: 'Labour', l: `Labour (${cnt('Labour')})` }, { v: 'Site', l: `Other site (${cnt('Site')})` }], outFilter, 'setOutFilter');
+    { v: 'Site', l: `Other site (${cnt('Site')})` }], outFilter, 'setOutFilter');
   const list = all.filter(e => (outFilter === 'all' || e.issuedToType === outFilter) &&
-    matchQ(q, e.materialName, e.issuedToName, e.contractorName, e.toSite, e.labourId, e.purpose, e.challanNo)).sort(byNewest);
+    matchQ(q, e.materialName, e.issuedToName, e.contractorName, e.toSite, e.purpose, e.challanNo)).sort(byNewest);
   $('outward-list').innerHTML = list.length ? list.map(e => {
     const t = e.issuedToType || 'Contractor';
-    const tone = t === 'Site' ? 'bg-purple-500/15 text-purple-400' : t === 'Labour' ? 'bg-blue-500/15 text-blue-400' : 'bg-red-500/15 text-red-400';
+    const tone = t === 'Site' ? 'bg-purple-500/15 text-purple-400' : 'bg-red-500/15 text-red-400';
     const to = t === 'Site' ? `Site: ${esc(e.toSite || e.issuedToName)}` : esc(e.issuedToName);
-    const sub = t === 'Labour' ? `${e.contractorName ? 'Contractor: ' + esc(e.contractorName) : ''}${e.labourId ? ' · Badge ' + esc(e.labourId) : ''}`
-      : t === 'Site' ? `${e.vehicleNo ? 'Vehicle ' + esc(e.vehicleNo) : ''}${e.challanNo ? ' · Challan ' + esc(e.challanNo) : ''}` : '';
+    const sub = t === 'Site' ? `${e.vehicleNo ? 'Vehicle ' + esc(e.vehicleNo) : ''}${e.challanNo ? ' · Challan ' + esc(e.challanNo) : ''}` : '';
     return `<div class="card p-3 flex items-center gap-3 fade-in">
       <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${tone}"><i data-lucide="${outIcon(t)}" class="w-5 h-5"></i></div>
       <div class="min-w-0 flex-1"><p class="text-sm font-bold text-slate-100 truncate">${esc(e.materialName)}</p>
@@ -1146,7 +1177,14 @@ function renderContractors() {
     miniStat('undo-2', 'green', 'Returns', dbState.returns.length, 'recorded');
   $('ctr-chips').innerHTML = pillRow([{ v: 'holding', l: 'Holding now' }, { v: 'safety', l: 'Safety / PPE only' }, { v: 'all', l: 'All history' }], ctrFilter, 'setCtrFilter');
 
-  if (!view.length) { $('ctr-list').innerHTML = emptyBox('users', ctrFilter === 'holding' ? 'No contractor is holding material right now.' : 'Nothing to show.'); icons(); return; }
+  const mp = curMonthP(), mpLabel = MON[+mp.m - 1] + ' ' + mp.y;
+  const wk = name => { const a = avgWorkers(name, mp); return a ? `<span class="chip text-sky-300 bg-sky-500/15 inline-flex items-center gap-1"><i data-lucide="hard-hat" class="w-3 h-3"></i>Avg ${a.avg} workers/day</span>` : ''; };
+  // contractors from CTO Connect that have no store activity yet (shown under "All history")
+  const seen = new Set(all.map(h => norm(h.name)));
+  const idle = (ctrFilter === 'all' ? allContractorNames().filter(n => !seen.has(norm(n)) && (!q || n.toLowerCase().includes(q))) : [])
+    .map(n => `<div class="card p-3.5 flex items-center gap-3 fade-in"><div class="w-11 h-11 rounded-xl grad-purple border border-purple-500/30 flex items-center justify-center shrink-0 text-purple-300 font-black text-base">${esc(n.charAt(0).toUpperCase())}</div>
+      <div class="min-w-0 flex-1"><p class="text-sm font-bold text-slate-100 truncate">${esc(n)}</p><div class="flex gap-1 flex-wrap mt-1">${wk(n)}<span class="chip text-slate-400 bg-slate-500/15">No material issued yet</span></div></div></div>`).join('');
+  if (!view.length && !idle) { $('ctr-list').innerHTML = emptyBox('users', ctrFilter === 'holding' ? 'No contractor is holding material right now.' : 'Nothing to show.'); icons(); return; }
   $('ctr-list').innerHTML = view.map(({ h, its }) => {
     const open = !!ctrOpen[h.key] || !!q;
     const tIn = r2(its.reduce((s, i) => s + i.inHand, 0));
@@ -1156,7 +1194,7 @@ function renderContractors() {
       <button class="w-full p-3.5 flex items-center gap-3 text-left" onclick="toggleCtr(this.dataset.k)" data-k="${esc(h.key)}">
         <div class="w-11 h-11 rounded-xl grad-purple border border-purple-500/30 flex items-center justify-center shrink-0 text-purple-300 font-black text-base">${esc(h.name.charAt(0).toUpperCase())}</div>
         <div class="min-w-0 flex-1"><p class="text-sm font-bold text-slate-100 truncate">${esc(h.name)}</p>
-          <p class="text-[12px] text-slate-500 mt-0.5">${its.length} material${its.length > 1 ? 's' : ''} · Issued ${fmtQty(its.reduce((s, i) => s + i.issued, 0))} · Returned ${fmtQty(its.reduce((s, i) => s + i.returned, 0))}</p></div>
+          <p class="text-[12px] text-slate-500 mt-0.5">${its.length} material${its.length > 1 ? 's' : ''} · Issued ${fmtQty(its.reduce((s, i) => s + i.issued, 0))} · Returned ${fmtQty(its.reduce((s, i) => s + i.returned, 0))}</p>${wk(h.name) ? `<div class="mt-1" title="${mpLabel}, from CTO Connect daily manpower">${wk(h.name)}</div>` : ''}</div>
         <div class="text-right shrink-0"><p class="text-xl font-black leading-none ${cleared ? 'text-emerald-400' : 'text-amber-400'}">${fmtQty(tIn)}</p><p class="text-[11px] ${cleared ? 'text-emerald-500' : 'text-slate-500'} mt-0.5">${cleared ? 'all returned' : 'in hand'}</p></div>
         <i data-lucide="${open ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4 text-slate-500 shrink-0"></i></button>
       ${open ? `<div class="border-t border-construction-border">
@@ -1174,7 +1212,7 @@ function renderContractors() {
           <div class="flex gap-1 flex-wrap">${RET_CONDS.filter(cd => rc[cd.id]).map(cd => `<span class="chip ${cd.chip}">${cd.short} ${fmtQty(rc[cd.id])}</span>`).join('') || '<span class="text-[12px] text-slate-600">No returns yet</span>'}</div>
           <div class="flex gap-2"><button class="btn btn-red btn-sm" data-k="${esc(h.name)}" onclick="openOutward(this.dataset.k)"><i data-lucide="plus" class="w-3 h-3"></i> Issue</button>
           <button class="btn btn-amber btn-sm" data-k="${esc(h.name)}" onclick="openReturn(this.dataset.k)"><i data-lucide="undo-2" class="w-3 h-3"></i> Return</button></div></div></div>` : ''}</div>`;
-  }).join('');
+  }).join('') + idle;
   icons();
 }
 
@@ -1343,12 +1381,8 @@ function openOutward(prefillContractor) {
     </div>
     ${field('Material *', `<select id="out-mat" class="inp" onchange="outMatChanged()">${materialOptions(null, '', true)}</select>`)}
     <div id="out-hint" class="hidden text-xs rounded-lg px-3 py-2 border"></div>
-    ${field('Issue to', seg('out-type', [{ v: 'Contractor', l: 'Contractor', i: 'building-2' }, { v: 'Labour', l: 'Labour', i: 'user' }, { v: 'Site', l: 'Other site', i: 'truck' }], 'Contractor', 'outTypeChanged()'))}
+    ${field('Issue to', seg('out-type', [{ v: 'Contractor', l: 'Contractor', i: 'building-2' }, { v: 'Site', l: 'Other site', i: 'truck' }], 'Contractor', 'outTypeChanged()'))}
     <div id="ob-ctr">${field('<span id="ob-ctr-lbl">Contractor *</span>', `<input id="out-ctr" class="inp" list="dl-ctr" placeholder="Contractor / company name" value="${esc(prefillContractor || '')}">`)}</div>
-    <div id="ob-lab" class="hidden grid grid-cols-2 gap-3">
-      ${field('Labour name *', `<input id="out-lab" class="inp" placeholder="Worker name">`)}
-      ${field('Badge / ID', `<input id="out-badge" class="inp" placeholder="Badge no.">`)}
-    </div>
     <div id="ob-site" class="hidden space-y-3">
       ${field('Destination site *', `<input id="out-site" class="inp" list="dl-sites2" placeholder="e.g. CCO Site, MRC Nagar">`)}
       <div class="grid grid-cols-2 gap-3">
@@ -1364,9 +1398,7 @@ function openOutward(prefillContractor) {
 function outTypeChanged() {
   const t = segVal('out-type');
   $('ob-ctr').classList.toggle('hidden', t === 'Site');
-  $('ob-lab').classList.toggle('hidden', t !== 'Labour');
   $('ob-site').classList.toggle('hidden', t !== 'Site');
-  $('ob-ctr-lbl').textContent = t === 'Labour' ? "Labour's contractor *" : 'Contractor *';
 }
 function outMatChanged() {
   const hint = $('out-hint'), id = $('out-mat').value;
@@ -1385,22 +1417,18 @@ function saveOutward() {
   const avail = computeAll(dbState).items[mat.id].usable;
   if (qty > avail + 0.0001) { showToast(`Insufficient stock! Available: ${fmtQty(avail)} ${mat.unit}`, 'error'); return; }
   const type = segVal('out-type');
-  let contractor = '', issuedToName = '', labourId = '', toSite = '', vehicleNo = '', challanNo = '';
+  let contractor = '', issuedToName = '', toSite = '', vehicleNo = '', challanNo = '';
   if (type === 'Site') {
     toSite = $('out-site').value.trim().replace(/\s+/g, ' ');
     if (!toSite) { showToast('Enter the destination site.', 'error'); return; }
     issuedToName = toSite; vehicleNo = $('out-veh').value.trim(); challanNo = $('out-chl').value.trim();
   } else {
     contractor = canonName($('out-ctr').value);
-    if (!contractor) { showToast(type === 'Labour' ? "Enter the labour's contractor." : 'Enter the contractor name.', 'error'); return; }
-    if (type === 'Labour') {
-      issuedToName = $('out-lab').value.trim().replace(/\s+/g, ' ');
-      if (!issuedToName) { showToast('Enter the labour name.', 'error'); return; }
-      labourId = $('out-badge').value.trim();
-    } else issuedToName = contractor;
+    if (!contractor) { showToast('Enter the contractor name.', 'error'); return; }
+    issuedToName = contractor;
   }
   const entry = { id: uid('out'), date: $('out-date').value, materialId: mat.id, materialName: mat.name, materialCategory: mat.category, unit: mat.unit,
-    qty, issuedToType: type, issuedToName, contractorName: contractor, labourId, toSite, vehicleNo, challanNo,
+    qty, issuedToType: type, issuedToName, contractorName: contractor, toSite, vehicleNo, challanNo,
     condition: segVal('out-cond') || 'New', purpose: $('out-pur').value.trim(), issuedBy: currentUser.fullname, createdAt: new Date().toISOString() };
   const partial = { outward: [...dbState.outward, entry] };
   if (contractor) partial.contractors = withNewName(dbState.contractors, contractor);
@@ -1561,7 +1589,7 @@ function reportData(p) {
     const h = c.holdings[norm(r.contractor)], hi = h && h.items[r.matId];
     return { ...r, issued: r2(r.issued), returned: r2(r.Good + r.Damaged + r.NotUsable + r.Condemned), inHand: hi ? hi.inHand : 0 };
   }).sort((a, b) => a.contractor.localeCompare(b.contractor) || a.material.localeCompare(b.material));
-  return { c, out, ret, inw, ctrRows, labour: out.filter(e => e.issuedToType === 'Labour'), site: out.filter(e => e.issuedToType === 'Site') };
+  return { c, out, ret, inw, ctrRows, site: out.filter(e => e.issuedToType === 'Site') };
 }
 
 function renderReports() {
@@ -1571,7 +1599,7 @@ function renderReports() {
     ys.innerHTML = '<option value="">All</option>' + [y + 1, y, y - 1, y - 2].map(v => `<option value="${v}">${v}</option>`).join('');
     ys.value = String(y);
   }
-  $('rep-chips').innerHTML = pillRow([{ v: 'contractor', l: 'Contractor-wise' }, { v: 'labour', l: 'Labour-wise' }, { v: 'returns', l: 'Returns (date-wise)' }, { v: 'site', l: 'Site transfers' }, { v: 'stock', l: 'Stock summary' }], repType, 'setRepType');
+  $('rep-chips').innerHTML = pillRow([{ v: 'contractor', l: 'Contractor-wise' }, { v: 'returns', l: 'Returns (date-wise)' }, { v: 'site', l: 'Site transfers' }, { v: 'stock', l: 'Stock summary' }], repType, 'setRepType');
   const p = repPeriod(), d = reportData(p);
   const wrap = (title, head, body, count) => `<div class="card overflow-hidden"><div class="px-4 py-3 border-b border-construction-border flex items-center justify-between">
     <h3 class="text-xs font-black uppercase text-slate-200 tracking-widest">${title}</h3><span class="text-[12px] text-slate-500">${periodLabel(p)} · ${count} row${count === 1 ? '' : 's'}</span></div>
@@ -1583,10 +1611,6 @@ function renderReports() {
         <td class="r">${fmtQty(r.issued)}</td><td class="r text-emerald-400">${fmtQty(r.Good)}</td><td class="r text-amber-400">${fmtQty(r.Damaged)}</td><td class="r text-orange-400">${fmtQty(r.NotUsable)}</td><td class="r text-red-400">${fmtQty(r.Condemned)}</td>
         <td class="r font-black ${r.inHand > 0 ? 'text-amber-400' : 'text-slate-500'}">${fmtQty(r.inHand)}</td></tr>`).join(''), d.ctrRows.length) +
       '<p class="text-[12px] text-slate-600">* In hand is the overall balance (all time) for returnable materials; other columns follow the selected period.</p>';
-  } else if (repType === 'labour') {
-    html = wrap('Labour-wise issues', '<th>Date</th><th>Labour</th><th>Contractor</th><th>Material</th><th class="r">Qty</th><th>Cond.</th>',
-      d.labour.map(e => `<tr><td class="whitespace-nowrap">${fmtDate(e.date)}</td><td class="font-bold text-slate-100">${esc(e.issuedToName)}${e.labourId ? ` <span class="text-[11px] text-slate-500">#${esc(e.labourId)}</span>` : ''}</td>
-        <td>${esc(e.contractorName || '—')}</td><td>${esc(e.materialName)}</td><td class="r font-bold">${fmtQty(e.qty)} <span class="text-[11px] text-slate-500">${esc(e.unit)}</span></td><td>${issueCondChip(e.condition)}</td></tr>`).join(''), d.labour.length);
   } else if (repType === 'returns') {
     html = wrap('Returns — date-wise', '<th>Date</th><th>Contractor</th><th>Material</th><th class="r">Qty</th><th>Condition</th><th>By</th>',
       d.ret.map(e => `<tr><td class="whitespace-nowrap">${fmtDate(e.date)}</td><td class="font-bold text-slate-100">${esc(e.contractorName)}</td><td>${esc(e.materialName)}</td>
@@ -1605,31 +1629,284 @@ function renderReports() {
   $('rep-out').innerHTML = html; icons();
 }
 
+// ───────── Minimal styled .xlsx writer (no external library) ─────────
+const XL = (() => {
+  const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+  const colName = n => { let s = ''; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  const ref = (r, c) => colName(c) + (r + 1);
+  const serial = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); if (!m) return null; return Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000); };
+
+  function Workbook() {
+    const fonts = [], fills = [{ x: '<fill><patternFill patternType="none"/></fill>' }, { x: '<fill><patternFill patternType="gray125"/></fill>' }];
+    const borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>'], numFmts = [], xfs = [], cache = {};
+    const defFont = '<font><sz val="11"/><color rgb="FF1F2937"/><name val="Calibri"/><family val="2"/></font>';
+    fonts.push(defFont);
+    xfs.push('<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>');
+    const idx = (arr, x) => { const i = arr.indexOf(x); if (i >= 0) return i; arr.push(x); return arr.length - 1; };
+    const BUILTIN = { '0': 1, '0.00': 2, '#,##0': 3, '#,##0.00': 4, '0%': 9 };
+    function style(sp) {
+      sp = sp || {}; const key = JSON.stringify(sp); if (cache[key] !== undefined) return cache[key];
+      const f = sp.font || {};
+      const font = `<font>${f.b ? '<b/>' : ''}${f.i ? '<i/>' : ''}<sz val="${f.sz || 11}"/><color rgb="FF${f.color || '1F2937'}"/><name val="Calibri"/><family val="2"/></font>`;
+      const fontId = idx(fonts, font);
+      let fillId = 0;
+      if (sp.fill) { const fx = `<fill><patternFill patternType="solid"><fgColor rgb="FF${sp.fill}"/><bgColor indexed="64"/></patternFill></fill>`; fillId = idx(fills.map(o => o.x), fx); if (fillId === fills.length) fills.push({ x: fx }); }
+      let borderId = 0;
+      if (sp.border) { const c = typeof sp.border === 'string' ? sp.border : 'CBD5E1'; const side = n => `<${n} style="thin"><color rgb="FF${c}"/></${n}>`;
+        borderId = idx(borders, `<border>${side('left')}${side('right')}${side('top')}${side('bottom')}<diagonal/></border>`); }
+      let nf = 0;
+      if (sp.numFmt) { if (BUILTIN[sp.numFmt] !== undefined) nf = BUILTIN[sp.numFmt]; else { let i = numFmts.indexOf(sp.numFmt); if (i < 0) { numFmts.push(sp.numFmt); i = numFmts.length - 1; } nf = 164 + i; } }
+      const a = sp.align || {};
+      const al = (a.h || a.v || a.wrap || a.indent) ? `<alignment${a.h ? ` horizontal="${a.h}"` : ''} vertical="${a.v || 'center'}"${a.wrap ? ' wrapText="1"' : ''}${a.indent ? ` indent="${a.indent}"` : ''}/>` : '';
+      const x = `<xf numFmtId="${nf}" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0"${nf ? ' applyNumberFormat="1"' : ''} applyFont="1"${fillId ? ' applyFill="1"' : ''}${borderId ? ' applyBorder="1"' : ''}${al ? ' applyAlignment="1">' + al + '</xf>' : '/>'}`;
+      xfs.push(x); return (cache[key] = xfs.length - 1);
+    }
+    const sheets = [];
+    function addSheet(name, opt) {
+      opt = opt || {};
+      const sh = { name: String(name).replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 31), cells: {}, merges: [], heights: {}, widths: opt.widths || [], tab: opt.tab, freeze: opt.freeze, filter: null, landscape: opt.landscape !== false, maxR: 0, maxC: 0 };
+      sh.set = (r, c, v, sp) => { sh.cells[r + ',' + c] = { v, s: style(sp) }; if (r > sh.maxR) sh.maxR = r; if (c > sh.maxC) sh.maxC = c; };
+      sh.fillRow = (r, c1, c2, sp) => { for (let c = c1; c <= c2; c++) if (!sh.cells[r + ',' + c]) sh.set(r, c, '', sp); };
+      sh.merge = (r1, c1, r2, c2) => sh.merges.push(ref(r1, c1) + ':' + ref(r2, c2));
+      sh.height = (r, h) => { sh.heights[r] = h; };
+      sh.autoFilter = (r, c1, c2) => { sh.filter = { r, c1, c2 }; };
+      sheets.push(sh); return sh;
+    }
+    function sheetXml(sh) {
+      const rows = {}; Object.keys(sh.cells).forEach(k => { const [r, c] = k.split(',').map(Number); (rows[r] = rows[r] || []).push([c, sh.cells[k]]); });
+      Object.keys(sh.heights).forEach(r => { rows[r] = rows[r] || []; });
+      let x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
+      x += `<sheetPr>${sh.tab ? `<tabColor rgb="FF${sh.tab}"/>` : ''}<pageSetUpPr fitToPage="1"/></sheetPr>`;
+      x += `<dimension ref="A1:${ref(sh.maxR, sh.maxC)}"/>`;
+      x += '<sheetViews><sheetView showGridLines="0" workbookViewId="0"' + (sh === sheets[0] ? ' tabSelected="1"' : '') + '>';
+      if (sh.freeze) x += `<pane ySplit="${sh.freeze}" topLeftCell="A${sh.freeze + 1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft"/>`;
+      x += '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="18" customHeight="1"/>';
+      if (sh.widths.length) x += '<cols>' + sh.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>';
+      x += '<sheetData>';
+      Object.keys(rows).map(Number).sort((a, b) => a - b).forEach(r => {
+        const ht = sh.heights[r] ? ` ht="${sh.heights[r]}" customHeight="1"` : '';
+        x += `<row r="${r + 1}"${ht}>`;
+        rows[r].sort((a, b) => a[0] - b[0]).forEach(([c, cell]) => {
+          const R = ref(r, c), v = cell.v, s = cell.s;
+          if (v === null || v === undefined || v === '') x += `<c r="${R}" s="${s}"/>`;
+          else if (v && typeof v === 'object' && v.d !== undefined) { const n = serial(v.d); x += n === null ? `<c r="${R}" s="${s}" t="inlineStr"><is><t>${esc(v.d || '')}</t></is></c>` : `<c r="${R}" s="${s}"><v>${n}</v></c>`; }
+          else if (typeof v === 'number' && isFinite(v)) x += `<c r="${R}" s="${s}"><v>${v}</v></c>`;
+          else x += `<c r="${R}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
+        });
+        x += '</row>';
+      });
+      x += '</sheetData>';
+      if (sh.filter) x += `<autoFilter ref="${ref(sh.filter.r, sh.filter.c1)}:${ref(sh.maxDataRow || sh.maxR, sh.filter.c2)}"/>`;
+      if (sh.merges.length) x += `<mergeCells count="${sh.merges.length}">${sh.merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>`;
+      x += '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>';
+      x += `<pageSetup paperSize="9" orientation="${sh.landscape ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/>`;
+      return x + '</worksheet>';
+    }
+    function stylesXml() {
+      return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+        (numFmts.length ? `<numFmts count="${numFmts.length}">${numFmts.map((f, i) => `<numFmt numFmtId="${164 + i}" formatCode="${esc(f)}"/>`).join('')}</numFmts>` : '') +
+        `<fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.map(f => f.x).join('')}</fills><borders count="${borders.length}">${borders.join('')}</borders>` +
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+        `<cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    }
+    function files() {
+      const f = {};
+      f['[Content_Types].xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+        sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') + '</Types>';
+      f['_rels/.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+      const dn = sheets.map((s, i) => s.filter ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${esc(s.name)}'!$${colName(s.filter.c1)}$${s.filter.r + 1}:$${colName(s.filter.c2)}$${(s.maxDataRow || s.maxR) + 1}</definedName>` : '').join('');
+      f['xl/workbook.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView activeTab="0"/></bookViews><sheets>' +
+        sheets.map((s, i) => `<sheet name="${esc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') + '</sheets>' + (dn ? `<definedNames>${dn}</definedNames>` : '') + '</workbook>';
+      f['xl/_rels/workbook.xml.rels'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('') +
+        `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+      f['xl/styles.xml'] = stylesXml();
+      sheets.forEach((s, i) => { f[`xl/worksheets/sheet${i + 1}.xml`] = sheetXml(s); });
+      return f;
+    }
+    return { style, addSheet, files, toBlob() { return new Blob([zip(files())], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); } };
+  }
+
+  // tiny ZIP (stored, no compression)
+  let _crcT;
+  function crc32(b) { if (!_crcT) { _crcT = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; _crcT[n] = c >>> 0; } }
+    let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = _crcT[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zip(files) {
+    const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+    const u16 = n => [n & 255, (n >> 8) & 255], u32 = n => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+    Object.keys(files).forEach(name => {
+      const nb = enc.encode(name), data = enc.encode(files[name]), crc = crc32(data);
+      const lh = new Uint8Array([0x50, 0x4b, 3, 4, 20, 0, 0, 8, 0, 0, 0, 0, 0x21, 0, ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), 0, 0]);
+      parts.push(lh, nb, data);
+      central.push(new Uint8Array([0x50, 0x4b, 1, 2, 20, 0, 20, 0, 0, 8, 0, 0, 0, 0, 0x21, 0, ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...u32(off)]), nb);
+      off += lh.length + nb.length + data.length;
+    });
+    let cl = 0; central.forEach(p => cl += p.length);
+    const end = new Uint8Array([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(central.length / 2), ...u16(central.length / 2), ...u32(cl), ...u32(off), 0, 0]);
+    const all = parts.concat(central, [end]); let tot = 0; all.forEach(p => tot += p.length);
+    const out = new Uint8Array(tot); let o = 0; all.forEach(p => { out.set(p, o); o += p.length; }); return out;
+  }
+  return { Workbook };
+})();
+
+// ───────── Beautiful Excel export (all registers in one workbook) ─────────
+const XC = { navy: '111827', orange: 'F97316', orangeSoft: 'FFEDD5', head: 'EA580C', zebra: 'F8FAFC', line: 'CBD5E1', text: '1F2937', mute: '64748B',
+  green: 'DCFCE7', greenT: '166534', amber: 'FEF3C7', amberT: '92400E', orangeC: 'FFEDD5', orangeT: '9A3412', red: 'FEE2E2', redT: '991B1B', blue: 'DBEAFE', blueT: '1E40AF', tot: 'FED7AA' };
+const XDATE = 'dd-mmm-yyyy', XQTY = '#,##0.##';
+
+function buildStoreWorkbook(d, p) {
+  const wb = new XL.Workbook();
+  const when = new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const by = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.fullname : 'Store Incharge';
+  const base = { border: XC.line };
+  const sTxt = { ...base, align: { v: 'center', wrap: true } }, sTxtZ = { ...sTxt, fill: XC.zebra };
+  const sNum = { ...base, numFmt: XQTY, align: { h: 'right', v: 'center' } }, sNumZ = { ...sNum, fill: XC.zebra };
+  const sDate = { ...base, numFmt: XDATE, align: { h: 'center', v: 'center' } }, sDateZ = { ...sDate, fill: XC.zebra };
+  const sCtr = { ...base, align: { h: 'center', v: 'center', wrap: true } }, sCtrZ = { ...sCtr, fill: XC.zebra };
+  const tone = { good: [XC.green, XC.greenT], warn: [XC.amber, XC.amberT], org: [XC.orangeC, XC.orangeT], bad: [XC.red, XC.redT], info: [XC.blue, XC.blueT] };
+  const chip = (t) => ({ ...base, fill: tone[t][0], font: { b: true, color: tone[t][1] }, align: { h: 'center', v: 'center' } });
+  const condTone = c => ({ Good: 'good', Damaged: 'warn', NotUsable: 'org', Condemned: 'bad' }[c] || 'info');
+
+  // generic register: title banner + info rows + styled header + zebra body (+ optional total row)
+  function register(name, title, tab, cols, rows, o) {
+    o = o || {};
+    const ncol = cols.length, sh = wb.addSheet(name, { tab, widths: cols.map(c => c.w), freeze: 5 });
+    sh.set(0, 0, 'CHETTINAD PRODUCTS & SERVICES PVT. LTD.  ·  CTO PROJECT  ·  STORE', { fill: XC.navy, font: { b: true, sz: 15, color: 'FFFFFF' }, align: { v: 'center', indent: 1 } });
+    sh.fillRow(0, 1, ncol - 1, { fill: XC.navy }); sh.merge(0, 0, 0, ncol - 1); sh.height(0, 32);
+    sh.set(1, 0, title, { fill: XC.orange, font: { b: true, sz: 13, color: 'FFFFFF' }, align: { v: 'center', indent: 1 } });
+    sh.fillRow(1, 1, ncol - 1, { fill: XC.orange }); sh.merge(1, 0, 1, ncol - 1); sh.height(1, 26);
+    sh.set(2, 0, `Period: ${periodLabel(p)}     |     Generated: ${when}     |     By: ${by}     |     Records: ${rows.length}`, { fill: XC.orangeSoft, font: { i: true, sz: 10, color: XC.orangeT }, align: { v: 'center', indent: 1 } });
+    sh.fillRow(2, 1, ncol - 1, { fill: XC.orangeSoft }); sh.merge(2, 0, 2, ncol - 1); sh.height(2, 20);
+    sh.height(3, 6);
+    cols.forEach((c, i) => sh.set(4, i, c.h, { fill: XC.head, font: { b: true, sz: 11, color: 'FFFFFF' }, border: 'FFFFFF', align: { h: 'center', v: 'center', wrap: true } }));
+    sh.height(4, 30);
+    rows.forEach((r, ri) => {
+      const z = ri % 2 === 1, R = 5 + ri;
+      cols.forEach((c, ci) => {
+        const v = r[c.k]; let st;
+        if (c.t === 'date') st = z ? sDateZ : sDate; else if (c.t === 'num') st = z ? sNumZ : sNum;
+        else if (c.t === 'chip' && v) st = chip(c.tone ? c.tone(r) : 'info'); else if (c.t === 'ctr') st = z ? sCtrZ : sCtr; else st = z ? sTxtZ : sTxt;
+        if (c.t === 'date') sh.set(R, ci, v ? { d: v } : '', st); else sh.set(R, ci, v === undefined || v === null ? '' : v, st);
+      });
+      sh.height(R, 21);
+    });
+    let last = 4 + rows.length;
+    if (!rows.length) { sh.set(5, 0, 'No records for this period.', { font: { i: true, color: XC.mute }, align: { v: 'center', indent: 1 } }); sh.merge(5, 0, 5, ncol - 1); last = 5; }
+    else if (o.total) {
+      const R = 5 + rows.length;
+      cols.forEach((c, ci) => { const isT = o.total.includes(c.k);
+        sh.set(R, ci, ci === 0 ? 'TOTAL' : isT ? rows.reduce((s, r) => s + (+r[c.k] || 0), 0) : '', { fill: XC.tot, font: { b: true }, border: XC.line, numFmt: isT ? XQTY : undefined, align: { h: isT ? 'right' : 'left', v: 'center', indent: ci === 0 ? 1 : 0 } }); });
+      sh.height(R, 24); sh.maxDataRow = last;
+    }
+    sh.maxDataRow = last; sh.autoFilter(4, 0, ncol - 1);
+    sh.set(sh.maxR + 2, 0, 'Generated by CPSPL Store Portal', { font: { i: true, sz: 9, color: XC.mute } });
+    return sh;
+  }
+
+  const items = dbState.materials.map(m => ({ m, x: d.c.items[m.id] }));
+  const low = items.filter(({ x }) => x.low);
+  const holders = Object.values(d.c.holdings).filter(h => h.totalInHand > 0.0001);
+
+  // ── 1. SUMMARY ──
+  {
+    const sh = wb.addSheet('Summary', { tab: XC.orange, widths: [30, 18, 4, 30, 18], landscape: false });
+    sh.set(0, 0, 'CHETTINAD PRODUCTS & SERVICES PVT. LTD.', { fill: XC.navy, font: { b: true, sz: 16, color: 'FFFFFF' }, align: { v: 'center', indent: 1 } }); sh.fillRow(0, 1, 4, { fill: XC.navy }); sh.merge(0, 0, 0, 4); sh.height(0, 34);
+    sh.set(1, 0, 'STORE REPORT — CTO PROJECT', { fill: XC.orange, font: { b: true, sz: 13, color: 'FFFFFF' }, align: { v: 'center', indent: 1 } }); sh.fillRow(1, 1, 4, { fill: XC.orange }); sh.merge(1, 0, 1, 4); sh.height(1, 26);
+    sh.set(2, 0, `Period: ${periodLabel(p)}     |     Generated: ${when}     |     By: ${by}`, { fill: XC.orangeSoft, font: { i: true, sz: 10, color: XC.orangeT }, align: { v: 'center', indent: 1 } }); sh.fillRow(2, 1, 4, { fill: XC.orangeSoft }); sh.merge(2, 0, 2, 4); sh.height(2, 20);
+    const kpi = (r, c, label, val, t) => { sh.set(r, c, label, { fill: tone[t][0], font: { b: true, sz: 10, color: tone[t][1] }, border: XC.line, align: { v: 'center', indent: 1 } });
+      sh.set(r, c + 1, val, { fill: 'FFFFFF', font: { b: true, sz: 14, color: tone[t][1] }, border: XC.line, numFmt: XQTY, align: { h: 'center', v: 'center' } }); sh.height(r, 26); };
+    sh.set(4, 0, 'KEY FIGURES', { font: { b: true, sz: 12, color: XC.head } });
+    const tq = a => a.reduce((s, e) => s + (+e.qty || 0), 0);
+    kpi(5, 0, 'Materials in master', dbState.materials.length, 'info'); kpi(5, 3, 'Low-stock items', low.length, low.length ? 'bad' : 'good');
+    kpi(6, 0, 'Inward entries (period)', d.inw.length, 'good'); kpi(6, 3, 'Outward entries (period)', d.out.length, 'warn');
+    kpi(7, 0, 'Return entries (period)', d.ret.length, 'org'); kpi(7, 3, 'Contractors holding material', holders.length, 'info');
+    kpi(8, 0, 'Transfers to other sites', d.site.length, 'info'); kpi(8, 3, 'Total stock (all materials)', items.reduce((s, { x }) => s + x.total, 0), 'good');
+    sh.set(10, 0, 'RETURNED MATERIAL BY CONDITION (period)', { font: { b: true, sz: 12, color: XC.head } });
+    ['Good', 'Damaged', 'NotUsable', 'Condemned'].forEach((c, i) => {
+      const q = d.ret.filter(e => e.condition === c).reduce((s, e) => s + (+e.qty || 0), 0), t = condTone(c);
+      sh.set(11 + i, 0, condOf(c).label, { ...chip(t), align: { h: 'left', v: 'center', indent: 1 } }); sh.set(11 + i, 1, q, { ...base, numFmt: XQTY, font: { b: true }, align: { h: 'center', v: 'center' } }); sh.height(11 + i, 22);
+    });
+    sh.set(16, 0, 'LOW STOCK — NEEDS REORDER', { font: { b: true, sz: 12, color: XC.redT } });
+    ['Material', 'In store / Min'].forEach((h, i) => sh.set(17, i, h, { fill: XC.head, font: { b: true, color: 'FFFFFF' }, border: 'FFFFFF', align: { h: 'center', v: 'center' } }));
+    if (!low.length) { sh.set(18, 0, 'All materials are above minimum stock.', { font: { i: true, color: XC.greenT }, align: { v: 'center', indent: 1 } }); sh.merge(18, 0, 18, 1); }
+    low.forEach(({ m, x }, i) => { sh.set(18 + i, 0, m.name, { ...(i % 2 ? sTxtZ : sTxt), font: { b: true, color: XC.redT } }); sh.set(18 + i, 1, `${x.usable} / ${num(m.minStock)} ${m.unit}`, { ...(i % 2 ? sCtrZ : sCtr), font: { b: true, color: XC.redT } }); sh.height(18 + i, 21); });
+    const nr = 18 + Math.max(low.length, 1) + 1;
+    sh.set(nr, 0, 'Avg Workers / Day comes from CTO Connect daily manpower (average over logged days in the period).     Sheets: Stock Summary · Inward · Outward · Contractor Holding · Returns · Returns by Date · Site Transfers', { font: { i: true, sz: 9, color: XC.mute } });
+  }
+
+  // ── 2. STOCK SUMMARY ──
+  register('Stock Summary', 'STOCK SUMMARY — ALL MATERIALS (ALL TIME)', '16A34A', [
+    { h: 'S.No', k: 'sn', w: 6, t: 'ctr' }, { h: 'Material', k: 'mat', w: 30 }, { h: 'Category', k: 'cat', w: 13, t: 'ctr' }, { h: 'Unit', k: 'unit', w: 8, t: 'ctr' }, { h: 'Type', k: 'typ', w: 13, t: 'ctr' },
+    { h: 'Total Received', k: 'in', w: 12, t: 'num' }, { h: 'Total Issued', k: 'out', w: 12, t: 'num' }, { h: 'Returned (Good)', k: 'rg', w: 13, t: 'num' },
+    { h: 'In Store (Usable)', k: 'us', w: 13, t: 'num' }, { h: 'With Contractors', k: 'ih', w: 13, t: 'num' }, { h: 'Damaged', k: 'dm', w: 11, t: 'num' }, { h: 'Not Usable', k: 'nu', w: 11, t: 'num' },
+    { h: 'Condemned', k: 'cd', w: 11, t: 'num' }, { h: 'Total Stock', k: 'tot', w: 12, t: 'num' }, { h: 'Min Stock', k: 'min', w: 10, t: 'num' }, { h: 'Status', k: 'st', w: 10, t: 'chip', tone: r => r.st === 'LOW' ? 'bad' : 'good' },
+  ], items.map(({ m, x }, i) => ({ sn: i + 1, mat: m.name, cat: m.category, unit: m.unit, typ: isReturnable(m) ? 'Returnable' : 'Consumable', in: x.totalIn, out: x.totalOut, rg: x.retGood, us: x.usable, ih: x.inHand,
+    dm: x.damaged, nu: x.notUsable, cd: x.condemned, tot: x.total, min: num(m.minStock), st: x.low ? 'LOW' : 'OK' })), { total: ['in', 'out', 'rg', 'us', 'ih', 'dm', 'nu', 'cd', 'tot'] });
+
+  // ── 3. INWARD ──
+  register('Inward', 'INWARD REGISTER — MATERIAL RECEIVED (GRN)', '2563EB', [
+    { h: 'S.No', k: 'sn', w: 6, t: 'ctr' }, { h: 'Date', k: 'date', w: 13, t: 'date' }, { h: 'Material', k: 'mat', w: 30 }, { h: 'Category', k: 'cat', w: 13, t: 'ctr' }, { h: 'Qty', k: 'qty', w: 10, t: 'num' }, { h: 'Unit', k: 'unit', w: 8, t: 'ctr' },
+    { h: 'Source', k: 'src', w: 12, t: 'ctr' }, { h: 'Supplier / From Site', k: 'sup', w: 24 }, { h: 'Condition', k: 'cond', w: 12, t: 'chip', tone: r => r.cond === 'New' ? 'good' : 'warn' },
+    { h: 'GRN / Challan', k: 'grn', w: 16 }, { h: 'Bill No', k: 'bill', w: 14 }, { h: 'Remarks', k: 'rem', w: 28 },
+  ], d.inw.map((e, i) => ({ sn: i + 1, date: e.date, mat: e.materialName, cat: e.materialCategory, qty: num(e.qty), unit: e.unit, src: e.source === 'Site' ? 'Other site' : 'Supplier', sup: e.supplier || '',
+    cond: e.condition === 'Old' ? 'Old / Used' : 'New', grn: e.grn || '', bill: e.bill || '', rem: e.remarks || '' })), { total: ['qty'] });
+
+  // ── 4. OUTWARD (contractor, labour under contractor, other site) ──
+  register('Outward', 'OUTWARD REGISTER — ISSUED / SENT', 'DC2626', [
+    { h: 'S.No', k: 'sn', w: 6, t: 'ctr' }, { h: 'Date', k: 'date', w: 13, t: 'date' }, { h: 'Material', k: 'mat', w: 30 }, { h: 'Category', k: 'cat', w: 13, t: 'ctr' }, { h: 'Qty', k: 'qty', w: 10, t: 'num' }, { h: 'Unit', k: 'unit', w: 8, t: 'ctr' },
+    { h: 'Issued To', k: 'type', w: 13, t: 'chip', tone: r => r.type === 'Contractor' ? 'warn' : 'info' }, { h: 'Contractor / Site', k: 'to', w: 28 },
+    { h: 'Vehicle', k: 'veh', w: 14, t: 'ctr' }, { h: 'Challan', k: 'chl', w: 14 }, { h: 'Condition', k: 'cond', w: 12, t: 'chip', tone: r => r.cond === 'New' ? 'good' : 'warn' }, { h: 'Purpose', k: 'pur', w: 26 }, { h: 'Issued By', k: 'by', w: 16 },
+  ], d.out.map((e, i) => ({ sn: i + 1, date: e.date, mat: e.materialName, cat: e.materialCategory, qty: num(e.qty), unit: e.unit, type: e.issuedToType === 'Site' ? 'Other site' : 'Contractor',
+    to: e.issuedToType === 'Site' ? (e.toSite || e.issuedToName) : (e.contractorName || e.issuedToName), veh: e.vehicleNo || '', chl: e.challanNo || '',
+    cond: e.issuedToType === 'Site' ? '' : (e.condition === 'Old' ? 'Old / Used' : 'New'), pur: e.purpose || '', by: e.issuedBy || '' })), { total: ['qty'] });
+
+  // ── 5. CONTRACTOR HOLDING ──
+  {
+    const rows = [];
+    Object.values(d.c.holdings).sort((a, b) => a.name.localeCompare(b.name)).forEach(h => {
+      Object.values(h.items).filter(i => i.issued > 0 || i.returned > 0).forEach(i => rows.push({ ctr: h.name, mat: i.name, cat: i.category, unit: i.unit, iss: i.issued, cn: i.condNew, co: i.condOld,
+        ret: i.returned, rg: i.retGood, rd: i.retDamaged, rn: i.retNotUsable, rc: i.retCondemned, ih: i.inHand, aw: (avgWorkers(h.name, p) || {}).avg, li: i.lastIssue || '', lr: i.lastReturn || '' }));
+    });
+    register('Contractor Holding', 'CONTRACTOR-WISE MATERIAL HOLDING (ALL TIME)', '7C3AED', [
+      { h: 'Contractor', k: 'ctr', w: 24 }, { h: 'Material', k: 'mat', w: 28 }, { h: 'Category', k: 'cat', w: 12, t: 'ctr' }, { h: 'Unit', k: 'unit', w: 8, t: 'ctr' }, { h: 'Issued', k: 'iss', w: 10, t: 'num' },
+      { h: 'Issued New', k: 'cn', w: 10, t: 'num' }, { h: 'Issued Old', k: 'co', w: 10, t: 'num' }, { h: 'Returned', k: 'ret', w: 10, t: 'num' }, { h: 'Ret. Good', k: 'rg', w: 10, t: 'num' }, { h: 'Ret. Damaged', k: 'rd', w: 12, t: 'num' },
+      { h: 'Ret. Not Usable', k: 'rn', w: 13, t: 'num' }, { h: 'Ret. Condemned', k: 'rc', w: 13, t: 'num' }, { h: 'In Hand Now', k: 'ih', w: 12, t: 'num' }, { h: 'Avg Workers / Day', k: 'aw', w: 14, t: 'num' }, { h: 'Last Issue', k: 'li', w: 13, t: 'date' }, { h: 'Last Return', k: 'lr', w: 13, t: 'date' },
+    ], rows, { total: ['iss', 'cn', 'co', 'ret', 'rg', 'rd', 'rn', 'rc', 'ih'] });
+  }
+
+  // ── 6. RETURNS ──
+  register('Returns', 'RETURNS REGISTER — MATERIAL RETURNED BY CONTRACTORS', 'D97706', [
+    { h: 'S.No', k: 'sn', w: 6, t: 'ctr' }, { h: 'Return Date', k: 'date', w: 13, t: 'date' }, { h: 'Contractor', k: 'ctr', w: 24 }, { h: 'Material', k: 'mat', w: 28 }, { h: 'Category', k: 'cat', w: 12, t: 'ctr' }, { h: 'Qty', k: 'qty', w: 10, t: 'num' }, { h: 'Unit', k: 'unit', w: 8, t: 'ctr' },
+    { h: 'Condition', k: 'cond', w: 15, t: 'chip', tone: r => condTone(r.raw) }, { h: 'Returned By', k: 'by', w: 18 }, { h: 'Received By', k: 'rcv', w: 16 }, { h: 'Remarks', k: 'rem', w: 28 },
+  ], d.ret.map((e, i) => ({ sn: i + 1, date: e.date, ctr: e.contractorName, mat: e.materialName, cat: e.materialCategory, qty: num(e.qty), unit: e.unit, cond: condOf(e.condition).label, raw: e.condition,
+    by: e.returnedBy || '', rcv: e.receivedBy || '', rem: e.remarks || '' })), { total: ['qty'] });
+
+  // ── 7. RETURNS BY DATE ──
+  {
+    const m = {}; d.ret.forEach(e => { const k = e.date || ''; m[k] = m[k] || { date: k, Good: 0, Damaged: 0, NotUsable: 0, Condemned: 0, tot: 0 }; m[k][e.condition] = (m[k][e.condition] || 0) + num(e.qty); m[k].tot += num(e.qty); });
+    register('Returns by Date', 'RETURNS — DATE-WISE CHART (BY CONDITION)', 'F59E0B', [
+      { h: 'Date', k: 'date', w: 14, t: 'date' }, { h: 'Good / Reusable', k: 'Good', w: 16, t: 'num' }, { h: 'Damaged', k: 'Damaged', w: 14, t: 'num' }, { h: 'Not Usable', k: 'NotUsable', w: 14, t: 'num' },
+      { h: 'Condemned', k: 'Condemned', w: 14, t: 'num' }, { h: 'Total Returned', k: 'tot', w: 16, t: 'num' },
+    ], Object.values(m).sort((a, b) => b.date.localeCompare(a.date)), { total: ['Good', 'Damaged', 'NotUsable', 'Condemned', 'tot'] });
+  }
+
+  // ── 8. SITE TRANSFERS ──
+  register('Site Transfers', 'TRANSFERS TO OTHER SITES', '0891B2', [
+    { h: 'S.No', k: 'sn', w: 6, t: 'ctr' }, { h: 'Date', k: 'date', w: 13, t: 'date' }, { h: 'Destination Site', k: 'site', w: 26 }, { h: 'Material', k: 'mat', w: 30 }, { h: 'Qty', k: 'qty', w: 10, t: 'num' }, { h: 'Unit', k: 'unit', w: 8, t: 'ctr' },
+    { h: 'Vehicle', k: 'veh', w: 15, t: 'ctr' }, { h: 'Challan / Gate Pass', k: 'chl', w: 18 }, { h: 'Remarks', k: 'pur', w: 26 }, { h: 'Issued By', k: 'by', w: 16 },
+  ], d.site.map((e, i) => ({ sn: i + 1, date: e.date, site: e.toSite || e.issuedToName, mat: e.materialName, qty: num(e.qty), unit: e.unit, veh: e.vehicleNo || '', chl: e.challanNo || '', pur: e.purpose || '', by: e.issuedBy || '' })), { total: ['qty'] });
+
+  return wb;
+}
+
 function downloadExcel() {
-  if (typeof XLSX === 'undefined') { showToast('Excel library not loaded — check internet.', 'error'); return; }
-  const p = repPeriod(), d = reportData(p), wb = XLSX.utils.book_new();
-  const add = (name, rows, widths) => {
-    const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Info: 'No data' }]);
-    if (widths) ws['!cols'] = widths.map(w => ({ wch: w }));
-    XLSX.utils.book_append_sheet(wb, ws, name);
-  };
-  add('Stock Summary', dbState.materials.map(m => { const x = d.c.items[m.id]; return { Material: m.name, Category: m.category, Unit: m.unit, Type: isReturnable(m) ? 'Returnable' : 'Consumable',
-    'Total Received': x.totalIn, 'Total Issued': x.totalOut, 'Returned Good': x.retGood, 'Store Stock (usable)': x.usable, 'With Contractors': x.inHand,
-    Damaged: x.damaged, 'Not Usable': x.notUsable, Condemned: x.condemned, 'Total Stock': x.total, 'Min Stock': num(m.minStock), Status: x.low ? 'LOW' : 'OK' }; }), [26, 11, 8, 12, 14, 12, 13, 18, 16, 10, 11, 11, 12, 10, 8]);
-  add('Inward', d.inw.map(e => ({ Date: e.date, Material: e.materialName, Category: e.materialCategory, Qty: num(e.qty), Unit: e.unit, Source: e.source === 'Site' ? 'Other site' : 'Supplier',
-    'Supplier / Site': e.supplier || '', Condition: e.condition === 'Old' ? 'Old / Used' : 'New', 'GRN / Challan': e.grn || '', 'Bill No': e.bill || '', Remarks: e.remarks || '' })), [12, 26, 11, 8, 8, 11, 22, 11, 14, 12, 22]);
-  add('Outward', d.out.map(e => ({ Date: e.date, Material: e.materialName, Category: e.materialCategory, Qty: num(e.qty), Unit: e.unit, 'Issued To Type': e.issuedToType === 'Site' ? 'Other site' : e.issuedToType,
-    'Issued To': e.issuedToName, Contractor: e.contractorName || '', 'Badge No': e.labourId || '', Site: e.toSite || '', Vehicle: e.vehicleNo || '', Challan: e.challanNo || '',
-    Condition: e.condition === 'Old' ? 'Old / Used' : 'New', Purpose: e.purpose || '', 'Issued By': e.issuedBy || '' })), [12, 26, 11, 8, 8, 14, 22, 22, 10, 18, 14, 12, 11, 22, 16]);
-  add('Returns', d.ret.map(e => ({ Date: e.date, Contractor: e.contractorName, Material: e.materialName, Category: e.materialCategory, Qty: num(e.qty), Unit: e.unit,
-    Condition: condOf(e.condition).label, 'Returned By': e.returnedBy || '', Remarks: e.remarks || '', 'Received By': e.receivedBy || '' })), [12, 22, 26, 11, 8, 8, 16, 18, 22, 16]);
-  add('Contractor Holding', Object.values(d.c.holdings).flatMap(h => Object.values(h.items).map(i => ({ Contractor: h.name, Material: i.name, Category: i.category, Unit: i.unit,
-    Issued: i.issued, 'Issued New': i.condNew, 'Issued Old': i.condOld, Returned: i.returned, 'Returned Good': i.retGood, 'Returned Damaged': i.retDamaged,
-    'Returned Not Usable': i.retNotUsable, 'Returned Condemned': i.retCondemned, 'In Hand': i.inHand, 'Last Issue': i.lastIssue, 'Last Return': i.lastReturn }))), [22, 26, 11, 8, 9, 10, 10, 10, 13, 15, 17, 17, 9, 12, 12]);
-  add('Labour Issues', d.labour.map(e => ({ Date: e.date, Labour: e.issuedToName, 'Badge No': e.labourId || '', Contractor: e.contractorName || '', Material: e.materialName, Qty: num(e.qty), Unit: e.unit,
-    Condition: e.condition === 'Old' ? 'Old / Used' : 'New', Purpose: e.purpose || '' })), [12, 22, 10, 22, 26, 8, 8, 11, 22]);
-  XLSX.writeFile(wb, `CPSPL_Store_${periodLabel(p).replace(/\s+/g, '_')}.xlsx`);
-  showToast('Excel downloaded.', 'success');
+  try {
+    const p = repPeriod(), d = reportData(p), wb = buildStoreWorkbook(d, p), blob = wb.toBlob();
+    const name = `CPSPL_Store_Report_${periodLabel(p).replace(/\s+/g, '_')}_${today()}.xlsx`;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    showToast('Excel downloaded.', 'success');
+  } catch (e) { console.error(e); showToast('Excel failed: ' + e.message, 'error'); }
 }
 
 // ════════════════════════════════════════════════════════════
