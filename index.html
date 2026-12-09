@@ -1634,9 +1634,14 @@ function tryRestoreSession() {
 window.addEventListener('load', () => {
   icons();
   try {
+    const BUILTIN_FB = {
+      apiKey: "AIzaSyDSfDVHm4v1-wakACAhlWzjwvz9GLKxcBE",
+      authDomain: "cpspl-safety-portal.firebaseapp.com",
+      projectId: "cpspl-safety-portal"
+    };
     const saved = localStorage.getItem('cpspl_store_fb');
-    if (saved) {
-      const cfg = JSON.parse(saved);
+    {
+      const cfg = saved ? JSON.parse(saved) : BUILTIN_FB;
       if (cfg.apiKey && cfg.projectId) {
         $('fb-apiKey').value = cfg.apiKey; $('fb-authDomain').value = cfg.authDomain || ''; $('fb-projectId').value = cfg.projectId;
         if (!firebase.apps.length) firebase.initializeApp(cfg);
