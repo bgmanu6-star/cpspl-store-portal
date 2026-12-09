@@ -2,1316 +2,1653 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
   <title>CPSPL Store Portal — CTO Project</title>
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#0f172a">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="theme-color" content="#0b0f19">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Store Portal">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.263.1/umd/lucide.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore-compat.js"></script>
   <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            'store-blue': '#3b82f6',
-            'construction-orange': '#f97316',
-            'construction-border': '#1e293b',
-          }
-        }
-      }
-    }
+    if (window.tailwind) tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: { colors: { construction: {
+        orange: '#f97316', green: '#22c55e', darkBg: '#0b0f19', cardBg: '#161e2f', border: '#2e3a50'
+      } } } }
+    };
   </script>
   <style>
     * { -webkit-tap-highlight-color: transparent; }
-    ::-webkit-scrollbar { width: 4px; }
-    ::-webkit-scrollbar-track { background: #0f172a; }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 2px; }
+    html, body { background: #0b0f19; }
+    body { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #f1f5f9; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b0f19; }
+    ::-webkit-scrollbar-thumb { background: #2e3a50; border-radius: 3px; }
     input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+    .hidden { display: none !important; }
+
+    .card { background: #161e2f; border: 1px solid #2e3a50; border-radius: 14px; }
+    .card-soft { background: #111827; border: 1px solid #263145; border-radius: 12px; }
+    .inp { width: 100%; padding: .6rem .75rem; background: #0f1626; border: 1px solid #2e3a50; border-radius: 10px;
+           color: #f1f5f9; font-size: 14px; min-height: 44px; transition: border-color .15s; }
+    .inp:focus { outline: none; border-color: #f97316; }
+    .inp::placeholder { color: #546179; }
+    select.inp option, select.inp optgroup { background: #161e2f; color: #f1f5f9; }
+    .lbl { display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: #94a3b8; margin-bottom: 5px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 800; font-size: 12px;
+           text-transform: uppercase; letter-spacing: .05em; border-radius: 10px; padding: .6rem 1rem; min-height: 44px; transition: all .15s; cursor: pointer; }
+    .btn:active { transform: scale(.97); }
+    .btn-orange { background: #f97316; color: #fff; } .btn-orange:hover { background: #ea580c; }
+    .btn-green  { background: #16a34a; color: #fff; } .btn-green:hover  { background: #15803d; }
+    .btn-red    { background: #dc2626; color: #fff; } .btn-red:hover    { background: #b91c1c; }
+    .btn-blue   { background: #2563eb; color: #fff; } .btn-blue:hover   { background: #1d4ed8; }
+    .btn-amber  { background: #d97706; color: #fff; } .btn-amber:hover  { background: #b45309; }
+    .btn-ghost  { background: #1e293b; color: #cbd5e1; border: 1px solid #2e3a50; } .btn-ghost:hover { background: #273449; }
+    .btn-sm { min-height: 34px; padding: .35rem .7rem; font-size: 11px; border-radius: 8px; }
+    .chip { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+    .pill { font-size: 11px; font-weight: 700; padding: 6px 12px; border-radius: 999px; background: #161e2f; border: 1px solid #2e3a50;
+            color: #94a3b8; white-space: nowrap; transition: all .15s; min-height: 32px; }
+    .pill.on { background: #f97316; border-color: #f97316; color: #fff; }
+    .seg { display: flex; gap: 6px; }
+    .seg-b { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 9px 6px; min-height: 44px;
+             border-radius: 10px; border: 1px solid #2e3a50; background: #0f1626; color: #94a3b8; font-size: 12px; font-weight: 700; transition: all .15s; }
+    .seg-b.on { background: rgba(249,115,22,.15); border-color: #f97316; color: #fdba74; }
+    .seg-b.on.g { background: rgba(34,197,94,.15); border-color: #22c55e; color: #86efac; }
+    .seg-b.on.a { background: rgba(245,158,11,.15); border-color: #f59e0b; color: #fcd34d; }
+    .seg-b.on.o { background: rgba(249,115,22,.18); border-color: #fb923c; color: #fdba74; }
+    .seg-b.on.r { background: rgba(239,68,68,.15); border-color: #ef4444; color: #fca5a5; }
+    .tbl { width: 100%; font-size: 12px; border-collapse: collapse; }
+    .tbl th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; font-weight: 700;
+              padding: 8px 10px; background: #111827; white-space: nowrap; }
+    .tbl td { padding: 8px 10px; border-top: 1px solid #222d41; }
+    .tbl .r { text-align: right; }
+    .bar-track { height: 6px; background: #0f1626; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width .4s; }
+    .sheet-in { animation: sheetIn .22s ease-out; }
+    @keyframes sheetIn { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .fade-in { animation: fadeIn .25s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { scrollbar-width: none; }
+    .safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 4px); }
+    .grad-orange { background: linear-gradient(135deg, rgba(249,115,22,.22), rgba(249,115,22,.03)); }
+    .grad-green  { background: linear-gradient(135deg, rgba(34,197,94,.22), rgba(34,197,94,.03)); }
+    .grad-amber  { background: linear-gradient(135deg, rgba(245,158,11,.22), rgba(245,158,11,.03)); }
+    .grad-red    { background: linear-gradient(135deg, rgba(239,68,68,.22), rgba(239,68,68,.03)); }
+    .grad-blue   { background: linear-gradient(135deg, rgba(59,130,246,.22), rgba(59,130,246,.03)); }
+    .grad-purple { background: linear-gradient(135deg, rgba(168,85,247,.22), rgba(168,85,247,.03)); }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen">
+<body class="min-h-screen antialiased">
 
-<!-- ═══════════════════════════════════════════════════════════
-     FIREBASE SETUP SCREEN
-═══════════════════════════════════════════════════════════ -->
+<!-- ═══════════ FIREBASE SETUP (visible by default; hidden once connected) ═══════════ -->
 <div id="view-firebase-setup" class="min-h-screen flex items-center justify-center p-4">
-  <div class="w-full max-w-md bg-slate-900 border border-construction-border rounded-2xl p-6 space-y-4">
+  <div class="w-full max-w-md card p-6 space-y-4">
     <div class="text-center">
-      <div class="w-12 h-12 bg-blue-500/20 rounded-xl flex items-center justify-center mx-auto mb-3">
-        <i data-lucide="database" class="w-6 h-6 text-blue-400"></i>
+      <div class="w-14 h-14 grad-blue rounded-2xl flex items-center justify-center mx-auto mb-3 border border-blue-500/30">
+        <i data-lucide="database" class="w-7 h-7 text-blue-400"></i>
       </div>
-      <h2 class="text-base font-bold text-blue-400 uppercase tracking-widest">Firebase Setup</h2>
+      <h2 class="text-base font-black text-blue-400 uppercase tracking-widest">Firebase Setup</h2>
       <p class="text-xs text-slate-400 mt-1">Same Firebase project as CTO Connect</p>
     </div>
     <div class="space-y-3">
-      <div>
-        <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">API Key</label>
-        <input id="fb-apiKey" type="text" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm" placeholder="AIzaSy...">
-      </div>
-      <div>
-        <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Auth Domain</label>
-        <input id="fb-authDomain" type="text" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm" placeholder="yourapp.firebaseapp.com">
-      </div>
-      <div>
-        <label class="block text-[10px] font-semibold uppercase text-slate-400 mb-1">Project ID</label>
-        <input id="fb-projectId" type="text" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm" placeholder="cpspl-safety-portal">
-      </div>
-      <button onclick="initFirebase()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg uppercase tracking-wider">
-        Connect &amp; Start
-      </button>
+      <div><label class="lbl">API Key</label><input id="fb-apiKey" type="text" class="inp" placeholder="AIzaSy..."></div>
+      <div><label class="lbl">Auth Domain</label><input id="fb-authDomain" type="text" class="inp" placeholder="yourapp.firebaseapp.com"></div>
+      <div><label class="lbl">Project ID</label><input id="fb-projectId" type="text" class="inp" placeholder="cpspl-safety-portal"></div>
+      <button onclick="initFirebase()" class="btn btn-blue w-full">Connect &amp; Start</button>
     </div>
-    <div class="bg-slate-800 rounded-lg p-3">
-      <p class="text-[10px] font-bold text-slate-300 uppercase tracking-wider mb-2">Firestore Security Rules (update in Firebase Console)</p>
+    <div class="card-soft p-3">
+      <p class="text-[10px] font-bold text-slate-300 uppercase tracking-wider mb-2">Firestore rules needed (Firebase Console)</p>
       <pre class="text-[9px] text-green-400 font-mono whitespace-pre-wrap leading-relaxed">service cloud.firestore {
   match /databases/{database}/documents {
-    match /cpspl_safety/{doc=**} {
-      allow read, write: if true;
-    }
-    match /cpspl_store/{doc=**} {
-      allow read, write: if true;
-    }
+    match /cpspl_safety/{doc=**} { allow read, write: if true; }
+    match /cpspl_store/{doc=**}  { allow read, write: if true; }
   }
 }</pre>
     </div>
   </div>
 </div>
 
-<!-- ═══════════════════════════════════════════════════════════
-     LOGIN SCREEN
-═══════════════════════════════════════════════════════════ -->
+<!-- ═══════════ LOGIN ═══════════ -->
 <div id="view-login" class="hidden min-h-screen flex items-center justify-center p-4">
-  <div class="w-full max-w-sm bg-slate-900 border border-construction-border rounded-2xl p-6 space-y-5">
+  <div class="w-full max-w-sm card p-6 space-y-5">
     <div class="text-center">
-      <div class="w-14 h-14 bg-blue-500/20 rounded-2xl flex items-center justify-center mx-auto mb-3">
-        <i data-lucide="warehouse" class="w-7 h-7 text-blue-400"></i>
+      <div class="w-16 h-16 grad-orange rounded-2xl flex items-center justify-center mx-auto mb-3 border border-orange-500/30">
+        <i data-lucide="warehouse" class="w-8 h-8 text-orange-400"></i>
       </div>
       <h1 class="text-lg font-black text-slate-100 uppercase tracking-wider">CPSPL Store Portal</h1>
       <p class="text-xs text-slate-400 mt-1">CTO Project — Store Management</p>
-      <p class="text-[10px] text-construction-orange uppercase tracking-widest font-semibold mt-1">Chettinad Products &amp; Services Pvt. Ltd.</p>
+      <p class="text-[10px] text-orange-400 uppercase tracking-widest font-semibold mt-1">Chettinad Products &amp; Services Pvt. Ltd.</p>
     </div>
     <div class="space-y-3">
-      <div>
-        <label class="block text-xs font-semibold uppercase text-slate-400 mb-1.5">Username</label>
-        <input id="login-username" type="text" autocomplete="off" placeholder="Enter username"
-          class="w-full px-3 py-2.5 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm focus:outline-none focus:border-blue-500 transition-colors">
-      </div>
-      <div>
-        <label class="block text-xs font-semibold uppercase text-slate-400 mb-1.5">PIN</label>
-        <input id="login-pin" type="password" inputmode="numeric" maxlength="5" placeholder="5-digit PIN"
-          class="w-full px-3 py-2.5 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm focus:outline-none focus:border-blue-500 transition-colors"
-          onkeydown="if(event.key==='Enter') triggerLogin()">
-      </div>
-      <button onclick="triggerLogin()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-lg uppercase tracking-wider transition-colors">
-        Sign In
-      </button>
+      <div><label class="lbl">Username</label>
+        <input id="login-username" type="text" autocomplete="off" autocapitalize="none" placeholder="Enter username" class="inp"></div>
+      <div><label class="lbl">PIN</label>
+        <input id="login-pin" type="password" inputmode="numeric" maxlength="5" placeholder="5-digit PIN" class="inp"
+          onkeydown="if(event.key==='Enter') triggerLogin()"></div>
+      <button onclick="triggerLogin()" class="btn btn-orange w-full">Sign In</button>
     </div>
-    <p class="text-center text-[10px] text-slate-700">Crafted by Manu Brahma · &copy; Manu Brahma</p>
+    <p class="text-center text-[10px] text-slate-600">Crafted by Manu Brahma · &copy; Manu Brahma</p>
   </div>
 </div>
 
-<!-- ═══════════════════════════════════════════════════════════
-     MAIN APP SHELL
-═══════════════════════════════════════════════════════════ -->
+<!-- ═══════════ APP SHELL ═══════════ -->
 <div id="view-app" class="hidden flex h-screen overflow-hidden">
 
-  <!-- Desktop Sidebar -->
-  <aside class="hidden lg:flex flex-col w-56 bg-slate-900 border-r border-construction-border shrink-0">
+  <!-- Desktop sidebar -->
+  <aside class="hidden lg:flex flex-col w-60 bg-construction-cardBg border-r border-construction-border shrink-0">
     <div class="p-4 border-b border-construction-border">
       <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 bg-blue-500/20 rounded-xl flex items-center justify-center">
-          <i data-lucide="warehouse" class="w-4.5 h-4.5 text-blue-400"></i>
+        <div class="w-10 h-10 grad-orange rounded-xl flex items-center justify-center border border-orange-500/30">
+          <i data-lucide="warehouse" class="w-5 h-5 text-orange-400"></i>
         </div>
         <div>
-          <p class="text-xs font-black text-slate-100 uppercase tracking-wider leading-tight">CPSPL Store</p>
-          <p class="text-[9px] text-blue-400 uppercase tracking-widest leading-tight">CTO Project</p>
+          <p class="text-sm font-black text-slate-100 uppercase tracking-wider leading-tight">CPSPL Store</p>
+          <p class="text-[9px] text-orange-400 uppercase tracking-widest leading-tight">CTO Project</p>
         </div>
       </div>
     </div>
     <nav id="desktop-sidebar-nav" class="flex-1 p-3 space-y-1 overflow-y-auto text-sm"></nav>
     <div class="p-3 border-t border-construction-border space-y-2">
-      <div class="bg-slate-800 rounded-lg p-2.5">
+      <div class="card-soft p-2.5">
         <p id="sidebar-user-name" class="text-xs font-semibold text-slate-200 leading-tight truncate"></p>
-        <p id="sidebar-user-role" class="text-[9px] text-blue-400 uppercase tracking-wider mt-0.5"></p>
+        <p id="sidebar-user-role" class="text-[9px] text-orange-400 uppercase tracking-wider mt-0.5"></p>
       </div>
       <div class="flex items-center gap-1.5">
         <div id="firebase-status-dot" class="w-2 h-2 rounded-full bg-red-500 shrink-0"></div>
         <p id="firebase-status-txt" class="text-[9px] text-slate-500">Connecting…</p>
       </div>
-      <button onclick="logoutUser()" class="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-lg transition-all">
+      <button onclick="logoutUser()" class="w-full flex items-center gap-2 px-2 py-2 text-xs text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-lg transition-all">
         <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Sign Out
       </button>
     </div>
   </aside>
 
-  <!-- Main Content -->
-  <div class="flex-1 flex flex-col overflow-hidden">
+  <div class="flex-1 flex flex-col overflow-hidden min-w-0">
 
-    <!-- Mobile Header -->
-    <header class="lg:hidden flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-construction-border shrink-0">
+    <!-- Mobile header -->
+    <header class="lg:hidden flex items-center justify-between px-4 py-3 bg-construction-cardBg border-b border-construction-border shrink-0">
       <div class="flex items-center gap-2.5">
-        <div class="w-7 h-7 bg-blue-500/20 rounded-lg flex items-center justify-center">
-          <i data-lucide="warehouse" class="w-3.5 h-3.5 text-blue-400"></i>
+        <div class="w-8 h-8 grad-orange rounded-lg flex items-center justify-center border border-orange-500/30">
+          <i data-lucide="warehouse" class="w-4 h-4 text-orange-400"></i>
         </div>
         <div>
           <p class="text-xs font-black text-slate-100 uppercase tracking-wider leading-none">CPSPL Store</p>
-          <p id="mobile-user-label" class="text-[9px] text-blue-400 uppercase tracking-widest"></p>
+          <p id="mobile-user-label" class="text-[9px] text-orange-400 uppercase tracking-widest mt-0.5"></p>
         </div>
       </div>
       <div class="flex items-center gap-2">
+        <span id="mobile-title" class="text-[10px] font-bold text-slate-400 uppercase tracking-widest"></span>
         <div id="firebase-status-dot-m" class="w-2 h-2 rounded-full bg-red-500"></div>
       </div>
     </header>
 
-    <!-- Tab Content -->
-    <main class="flex-1 overflow-y-auto p-4 pb-24 lg:pb-6 space-y-4">
+    <main id="main" class="flex-1 overflow-y-auto p-4 pb-28 lg:pb-8">
+      <div class="max-w-5xl mx-auto">
 
       <!-- DASHBOARD -->
-      <div id="view-dashboard" class="space-y-4 hidden">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold uppercase tracking-widest text-blue-400 flex items-center gap-2">
-            <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Store Dashboard
-          </h2>
-          <span id="last-sync-label" class="text-[9px] text-slate-600"></span>
-        </div>
-        <div id="dashboard-stock-cards" class="grid grid-cols-2 gap-3"></div>
-        <div>
-          <h3 class="text-xs font-bold uppercase text-red-400 tracking-widest mb-2 flex items-center gap-1.5">
-            <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> Low Stock Alerts
-          </h3>
-          <div id="low-stock-list" class="space-y-1.5"></div>
-        </div>
-        <div>
-          <h3 class="text-xs font-bold uppercase text-slate-300 tracking-widest mb-2 flex items-center gap-1.5">
-            <i data-lucide="activity" class="w-3.5 h-3.5"></i> Recent Transactions
-          </h3>
-          <div id="recent-transactions" class="space-y-1.5"></div>
-        </div>
-      </div>
+      <div id="view-dashboard" class="hidden space-y-5"></div>
 
-      <!-- MATERIALS MASTER -->
-      <div id="view-materials" class="space-y-4 hidden">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold uppercase tracking-widest text-blue-400 flex items-center gap-2">
-            <i data-lucide="package" class="w-4 h-4"></i> Materials Master
-          </h2>
-          <button onclick="openMaterialModal()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-1.5 px-3 rounded-lg flex items-center gap-1.5 transition-colors">
-            <i data-lucide="plus" class="w-3 h-3"></i> Add
-          </button>
+      <!-- MATERIALS -->
+      <div id="view-materials" class="hidden space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-black uppercase tracking-widest text-blue-400 flex items-center gap-2"><i data-lucide="package" class="w-4 h-4"></i> Materials Master</h2>
+            <p class="text-[10px] text-slate-500 mt-0.5">PPE &amp; Safety items sync to CTO Connect</p>
+          </div>
+          <button onclick="openMaterial()" class="btn btn-blue btn-sm"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Add</button>
         </div>
-        <div class="flex gap-1.5 flex-wrap">
-          <button onclick="filterMaterials('all')" id="mat-filter-all" class="mat-filter-btn text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-blue-600 text-white">All</button>
-          <button onclick="filterMaterials('PPE')" id="mat-filter-PPE" class="mat-filter-btn text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">PPE</button>
-          <button onclick="filterMaterials('Safety')" id="mat-filter-Safety" class="mat-filter-btn text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Safety</button>
-          <button onclick="filterMaterials('Civil')" id="mat-filter-Civil" class="mat-filter-btn text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Civil</button>
-          <button onclick="filterMaterials('Electrical')" id="mat-filter-Electrical" class="mat-filter-btn text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Electrical</button>
-          <button onclick="filterMaterials('Tools')" id="mat-filter-Tools" class="mat-filter-btn text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Tools</button>
-          <button onclick="filterMaterials('Other')" id="mat-filter-Other" class="mat-filter-btn text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Other</button>
-        </div>
-        <div id="materials-list" class="space-y-2"></div>
+        <div id="mat-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+        <input id="mat-search" type="search" class="inp" placeholder="Search material…" oninput="renderMaterials()">
+        <div id="mat-list" class="grid gap-2.5 md:grid-cols-2"></div>
       </div>
 
       <!-- INWARD -->
-      <div id="view-inward" class="space-y-4 hidden">
-        <h2 class="text-sm font-bold uppercase tracking-widest text-green-400 flex items-center gap-2">
-          <i data-lucide="arrow-down-to-line" class="w-4 h-4"></i> Material Inward (GRN)
-        </h2>
-        <div class="bg-slate-900 border border-construction-border rounded-xl p-4">
-          <h3 class="text-xs font-bold uppercase text-slate-300 tracking-widest mb-3">New Inward Entry</h3>
-          <form id="inward-form" class="space-y-3" onsubmit="submitInward(event)">
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Date *</label>
-                <input type="date" id="inward-date" required class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-              </div>
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Material *</label>
-                <select id="inward-material" required class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-                  <option value="">Select…</option>
-                </select>
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Quantity *</label>
-                <input type="number" id="inward-qty" required min="0.01" step="0.01" placeholder="0" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-              </div>
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Supplier</label>
-                <input type="text" id="inward-supplier" placeholder="Supplier name" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">GRN / Challan No.</label>
-                <input type="text" id="inward-grn" placeholder="GRN-001" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-              </div>
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Bill / Invoice No.</label>
-                <input type="text" id="inward-bill" placeholder="INV-001" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-              </div>
-            </div>
-            <div>
-              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Remarks</label>
-              <input type="text" id="inward-remarks" placeholder="Optional" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-            </div>
-            <button type="submit" class="w-full py-2.5 bg-green-600 hover:bg-green-700 text-white font-bold text-xs rounded-lg uppercase tracking-wider flex items-center justify-center gap-2 transition-colors">
-              <i data-lucide="plus-circle" class="w-4 h-4"></i> Record Inward
-            </button>
-          </form>
+      <div id="view-inward" class="hidden space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-black uppercase tracking-widest text-green-400 flex items-center gap-2"><i data-lucide="arrow-down-to-line" class="w-4 h-4"></i> Material Inward (GRN)</h2>
+            <p class="text-[10px] text-slate-500 mt-0.5">Materials received from supplier or another site</p>
+          </div>
+          <button onclick="openInward()" class="btn btn-green btn-sm"><i data-lucide="plus" class="w-3.5 h-3.5"></i> New Inward</button>
         </div>
-        <div>
-          <h3 class="text-xs font-bold uppercase text-slate-300 tracking-widest mb-2">Inward History</h3>
-          <input type="text" id="inward-search" oninput="renderInwardHistory()" placeholder="Search material or supplier…"
-            class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm mb-2">
-          <div id="inward-history-list" class="space-y-2"></div>
-        </div>
+        <div id="inward-summary" class="grid grid-cols-3 gap-2.5"></div>
+        <input id="inward-search" type="search" class="inp" placeholder="Search material, supplier, GRN…" oninput="renderInward()">
+        <div id="inward-list" class="space-y-2"></div>
       </div>
 
-      <!-- OUTWARD / ISSUE -->
-      <div id="view-outward" class="space-y-4 hidden">
-        <h2 class="text-sm font-bold uppercase tracking-widest text-red-400 flex items-center gap-2">
-          <i data-lucide="arrow-up-from-line" class="w-4 h-4"></i> Material Issue / Outward
-        </h2>
-        <div class="bg-slate-900 border border-construction-border rounded-xl p-4">
-          <h3 class="text-xs font-bold uppercase text-slate-300 tracking-widest mb-3">New Issue Entry</h3>
-          <form id="outward-form" class="space-y-3" onsubmit="submitOutward(event)">
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Date *</label>
-                <input type="date" id="outward-date" required class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-              </div>
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Material *</label>
-                <select id="outward-material" required onchange="showCurrentStock()" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-                  <option value="">Select…</option>
-                </select>
-              </div>
-            </div>
-            <div id="current-stock-hint" class="hidden bg-blue-950/40 border border-blue-900/50 rounded-lg px-3 py-1.5 text-xs text-blue-300"></div>
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Quantity *</label>
-                <input type="number" id="outward-qty" required min="0.01" step="0.01" placeholder="0" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-              </div>
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Issue Type</label>
-                <select id="outward-issue-type" onchange="toggleOutwardType()" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-                  <option value="Contractor">Contractor</option>
-                  <option value="Labour">Labour</option>
-                </select>
-              </div>
-            </div>
-            <div id="outward-contractor-fields">
-              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Contractor Name *</label>
-              <input type="text" id="outward-contractor" placeholder="Contractor company / name" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-            </div>
-            <div id="outward-labour-fields" class="hidden space-y-2">
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Labour Name *</label>
-                <input type="text" id="outward-labour-name" placeholder="Worker full name" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-              </div>
-              <div>
-                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Badge / ID No.</label>
-                <input type="text" id="outward-labour-id" placeholder="Badge No." class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-              </div>
-            </div>
-            <div>
-              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Purpose / Remarks</label>
-              <input type="text" id="outward-purpose" placeholder="Purpose of issue" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-            </div>
-            <button type="submit" class="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-lg uppercase tracking-wider flex items-center justify-center gap-2 transition-colors">
-              <i data-lucide="minus-circle" class="w-4 h-4"></i> Record Issue
-            </button>
-          </form>
+      <!-- OUTWARD -->
+      <div id="view-outward" class="hidden space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-black uppercase tracking-widest text-red-400 flex items-center gap-2"><i data-lucide="arrow-up-from-line" class="w-4 h-4"></i> Outward / Issue</h2>
+            <p class="text-[10px] text-slate-500 mt-0.5">Issue to contractor, labour or send to another site</p>
+          </div>
+          <button onclick="openOutward()" class="btn btn-red btn-sm"><i data-lucide="plus" class="w-3.5 h-3.5"></i> New Issue</button>
         </div>
-        <div>
-          <h3 class="text-xs font-bold uppercase text-slate-300 tracking-widest mb-2">Issue History</h3>
-          <input type="text" id="outward-search" oninput="renderOutwardHistory()" placeholder="Search material or issued to…"
-            class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm mb-2">
-          <div id="outward-history-list" class="space-y-2"></div>
+        <div id="outward-summary" class="grid grid-cols-3 gap-2.5"></div>
+        <div id="outward-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+        <input id="outward-search" type="search" class="inp" placeholder="Search material, contractor, labour, site…" oninput="renderOutward()">
+        <div id="outward-list" class="space-y-2"></div>
+      </div>
+
+      <!-- RETURNS -->
+      <div id="view-returns" class="hidden space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-black uppercase tracking-widest text-amber-400 flex items-center gap-2"><i data-lucide="undo-2" class="w-4 h-4"></i> Material Returns</h2>
+            <p class="text-[10px] text-slate-500 mt-0.5">Returned by contractors — with condition</p>
+          </div>
+          <button onclick="openReturn()" class="btn btn-amber btn-sm"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Record Return</button>
         </div>
+        <div id="returns-summary" class="grid grid-cols-2 md:grid-cols-4 gap-2.5"></div>
+        <div id="returns-chart"></div>
+        <div id="returns-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+        <input id="returns-search" type="search" class="inp" placeholder="Search contractor, material…" oninput="renderReturns()">
+        <div id="returns-list" class="space-y-3"></div>
+      </div>
+
+      <!-- CONTRACTORS -->
+      <div id="view-contractors" class="hidden space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-black uppercase tracking-widest text-purple-400 flex items-center gap-2"><i data-lucide="users" class="w-4 h-4"></i> Contractor-wise Holding</h2>
+            <p class="text-[10px] text-slate-500 mt-0.5">What each contractor has taken, returned and still holds</p>
+          </div>
+        </div>
+        <div id="ctr-summary" class="grid grid-cols-3 gap-2.5"></div>
+        <div id="ctr-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+        <input id="ctr-search" type="search" class="inp" placeholder="Search contractor or material…" oninput="renderContractors()">
+        <div id="ctr-list" class="space-y-3"></div>
       </div>
 
       <!-- STOCK & LEDGER -->
-      <div id="view-ledger" class="space-y-5 hidden">
-        <h2 class="text-sm font-bold uppercase tracking-widest text-amber-400 flex items-center gap-2">
-          <i data-lucide="book-open" class="w-4 h-4"></i> Stock Register &amp; Ledger
-        </h2>
-
-        <!-- Stock Table -->
+      <div id="view-ledger" class="hidden space-y-4">
         <div>
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs font-bold uppercase text-slate-300 tracking-widest">Current Stock</h3>
-            <select id="ledger-category-filter" onchange="renderStockLedger()" class="px-2 py-1.5 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-xs">
-              <option value="all">All Categories</option>
-              <option value="PPE">PPE</option>
-              <option value="Safety">Safety</option>
-              <option value="Civil">Civil</option>
-              <option value="Electrical">Electrical</option>
-              <option value="Tools">Tools</option>
-              <option value="Other">Other</option>
-            </select>
-          </div>
-          <div class="overflow-x-auto rounded-xl border border-construction-border">
-            <table class="w-full text-xs">
-              <thead>
-                <tr class="bg-slate-800 text-left">
-                  <th class="px-3 py-2 font-bold text-slate-400 uppercase text-[10px]">Material</th>
-                  <th class="px-3 py-2 font-bold text-slate-400 uppercase text-[10px]">Cat.</th>
-                  <th class="px-3 py-2 font-bold text-green-400 uppercase text-[10px] text-right">In</th>
-                  <th class="px-3 py-2 font-bold text-red-400 uppercase text-[10px] text-right">Out</th>
-                  <th class="px-3 py-2 font-bold text-blue-400 uppercase text-[10px] text-right">Stock</th>
-                  <th class="px-3 py-2 font-bold text-slate-400 uppercase text-[10px]">Unit</th>
-                </tr>
-              </thead>
-              <tbody id="stock-table-body" class="divide-y divide-slate-800/60"></tbody>
-            </table>
-          </div>
+          <h2 class="text-sm font-black uppercase tracking-widest text-orange-400 flex items-center gap-2"><i data-lucide="boxes" class="w-4 h-4"></i> Stock &amp; Ledger</h2>
+          <p class="text-[10px] text-slate-500 mt-0.5">Total = Store (usable) + With contractors + Damaged + Not usable. Condemned is written off.</p>
         </div>
-
-        <!-- Material Ledger -->
-        <div>
-          <h3 class="text-xs font-bold uppercase text-slate-300 tracking-widest mb-2">Material Ledger</h3>
-          <select id="ledger-material-select" onchange="renderMaterialLedger()" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm mb-2">
-            <option value="">Select material to view ledger…</option>
-          </select>
-          <div id="material-ledger-entries"></div>
+        <div id="stock-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+        <input id="stock-search" type="search" class="inp" placeholder="Search material…" oninput="renderStock()">
+        <div id="stock-list" class="grid gap-2.5 md:grid-cols-2"></div>
+        <div class="card p-4 space-y-3">
+          <h3 class="text-xs font-black uppercase text-slate-300 tracking-widest flex items-center gap-1.5"><i data-lucide="book-open" class="w-3.5 h-3.5 text-orange-400"></i> Material Ledger</h3>
+          <select id="ledger-material" class="inp" onchange="renderLedger()"><option value="">Select material to view its ledger…</option></select>
+          <div id="ledger-out"></div>
         </div>
       </div>
 
       <!-- REPORTS -->
-      <div id="view-reports-store" class="space-y-4 hidden">
-        <div class="flex items-center justify-between flex-wrap gap-2">
-          <h2 class="text-sm font-bold uppercase tracking-widest text-purple-400 flex items-center gap-2">
-            <i data-lucide="file-bar-chart-2" class="w-4 h-4"></i> Reports
-          </h2>
-          <button onclick="downloadStoreExcel()" class="bg-green-700 hover:bg-green-800 text-white text-xs font-bold py-1.5 px-3 rounded-lg flex items-center gap-1.5 transition-colors">
-            <i data-lucide="download" class="w-3 h-3"></i> Excel
-          </button>
+      <div id="view-reports" class="hidden space-y-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h2 class="text-sm font-black uppercase tracking-widest text-purple-400 flex items-center gap-2"><i data-lucide="file-bar-chart-2" class="w-4 h-4"></i> Reports</h2>
+            <p class="text-[10px] text-slate-500 mt-0.5">Filter by month / year · download as Excel</p>
+          </div>
+          <button onclick="downloadExcel()" class="btn btn-green btn-sm"><i data-lucide="download" class="w-3.5 h-3.5"></i> Excel (6 sheets)</button>
         </div>
-        <div class="grid grid-cols-3 gap-2">
-          <div>
-            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Month</label>
-            <select id="report-month" onchange="renderReports()" class="w-full px-2 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-xs">
-              <option value="">All</option>
-              <option value="01">Jan</option><option value="02">Feb</option><option value="03">Mar</option>
-              <option value="04">Apr</option><option value="05">May</option><option value="06">Jun</option>
-              <option value="07">Jul</option><option value="08">Aug</option><option value="09">Sep</option>
-              <option value="10">Oct</option><option value="11">Nov</option><option value="12">Dec</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Year</label>
-            <select id="report-year" onchange="renderReports()" class="w-full px-2 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-xs">
-              <option value="">All</option>
-              <option value="2025">2025</option><option value="2026">2026</option><option value="2027">2027</option><option value="2028">2028</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">View</label>
-            <select id="report-type" onchange="renderReports()" class="w-full px-2 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-xs">
-              <option value="contractor">Contractor-wise</option>
-              <option value="labour">Labour-wise</option>
-            </select>
-          </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="lbl">Month</label>
+            <select id="rep-month" class="inp" onchange="renderReports()">
+              <option value="">All</option><option value="01">Jan</option><option value="02">Feb</option><option value="03">Mar</option>
+              <option value="04">Apr</option><option value="05">May</option><option value="06">Jun</option><option value="07">Jul</option>
+              <option value="08">Aug</option><option value="09">Sep</option><option value="10">Oct</option><option value="11">Nov</option><option value="12">Dec</option>
+            </select></div>
+          <div><label class="lbl">Year</label><select id="rep-year" class="inp" onchange="renderReports()"></select></div>
         </div>
-        <div id="report-output" class="space-y-2"></div>
+        <div id="rep-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+        <div id="rep-out" class="space-y-3"></div>
       </div>
 
       <!-- ADMIN -->
-      <div id="view-admin-store" class="space-y-4 hidden">
-        <h2 class="text-sm font-bold uppercase tracking-widest text-construction-orange flex items-center gap-2">
-          <i data-lucide="settings" class="w-4 h-4"></i> Admin
-        </h2>
-        <div id="admin-users-section">
-          <h3 class="text-xs font-bold uppercase text-slate-300 tracking-widest mb-2">Store Users</h3>
-          <div id="store-users-list" class="space-y-2 mb-3"></div>
-          <div class="bg-slate-900 border border-construction-border rounded-xl p-4">
-            <h4 class="text-xs font-bold uppercase text-slate-400 tracking-widest mb-3">Add / Update User</h4>
-            <div class="space-y-2.5">
-              <input type="text" id="admin-username" placeholder="Username (lowercase)" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-              <input type="text" id="admin-fullname" placeholder="Full Name" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-              <select id="admin-role" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-                <option value="Store Incharge">Store Incharge</option>
-                <option value="Store Keeper">Store Keeper</option>
-              </select>
-              <input type="text" id="admin-pin" inputmode="numeric" maxlength="5" placeholder="5-digit PIN" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-              <button onclick="saveStoreUser()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg uppercase tracking-wider transition-colors">
-                Save User
-              </button>
-            </div>
+      <div id="view-admin" class="hidden space-y-5">
+        <h2 class="text-sm font-black uppercase tracking-widest text-orange-400 flex items-center gap-2"><i data-lucide="settings" class="w-4 h-4"></i> Admin</h2>
+        <div class="card p-4 space-y-3">
+          <h3 class="text-xs font-black uppercase text-slate-300 tracking-widest flex items-center gap-1.5"><i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-blue-400"></i> CTO Connect Sync</h3>
+          <p class="text-[11px] text-slate-400">PPE &amp; Safety stock, contractor holding, issues and returns are pushed to CTO Connect automatically after every entry.</p>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span id="admin-sync-label" class="text-[11px] text-slate-500"></span>
+            <button onclick="manualSync()" class="btn btn-blue btn-sm"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Sync now</button>
           </div>
+        </div>
+        <div class="card p-4 space-y-3">
+          <h3 class="text-xs font-black uppercase text-slate-300 tracking-widest flex items-center gap-1.5"><i data-lucide="hard-hat" class="w-3.5 h-3.5 text-purple-400"></i> Contractors</h3>
+          <div id="admin-contractors" class="space-y-1.5"></div>
+          <div class="flex gap-2">
+            <input id="admin-new-contractor" class="inp" placeholder="Add contractor name">
+            <button onclick="addContractorMaster()" class="btn btn-ghost shrink-0"><i data-lucide="plus" class="w-4 h-4"></i></button>
+          </div>
+        </div>
+        <div class="card p-4 space-y-3">
+          <h3 class="text-xs font-black uppercase text-slate-300 tracking-widest flex items-center gap-1.5"><i data-lucide="user-cog" class="w-3.5 h-3.5 text-orange-400"></i> Store Users</h3>
+          <div id="admin-users" class="space-y-1.5"></div>
+          <div class="space-y-2 pt-2 border-t border-construction-border">
+            <p class="lbl !mb-0">Add / Update user</p>
+            <input id="admin-username" class="inp" placeholder="Username (lowercase)" autocapitalize="none">
+            <input id="admin-fullname" class="inp" placeholder="Full name">
+            <select id="admin-role" class="inp"><option>Store Incharge</option><option>Store Keeper</option></select>
+            <input id="admin-pin" class="inp" inputmode="numeric" maxlength="5" placeholder="5-digit PIN">
+            <button onclick="saveUser()" class="btn btn-orange w-full">Save user</button>
+          </div>
+        </div>
+        <div class="card p-4 space-y-3">
+          <h3 class="text-xs font-black uppercase text-slate-300 tracking-widest flex items-center gap-1.5"><i data-lucide="database" class="w-3.5 h-3.5 text-green-400"></i> Backup</h3>
+          <p class="text-[11px] text-slate-400">Download a full JSON backup of all store data.</p>
+          <button onclick="downloadBackup()" class="btn btn-ghost btn-sm"><i data-lucide="download" class="w-3.5 h-3.5"></i> Download backup</button>
         </div>
       </div>
 
+      <p class="text-center text-[10px] text-slate-700 pt-6">Crafted by Manu Brahma · &copy; Manu Brahma</p>
+      </div>
     </main>
 
-    <!-- Mobile Bottom Nav -->
-    <nav id="mobile-nav" class="lg:hidden fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-construction-border flex items-center justify-around px-2 py-1 z-40 shrink-0">
-    </nav>
+    <!-- Mobile bottom nav -->
+    <nav id="mobile-nav" class="lg:hidden fixed bottom-0 left-0 right-0 bg-construction-cardBg border-t border-construction-border flex items-center justify-around px-1 pt-1 safe-bottom z-40"></nav>
   </div>
 </div>
 
-<!-- ═══════════════════════════════════════════════════════════
-     MATERIAL MODAL
-═══════════════════════════════════════════════════════════ -->
-<div id="material-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-  <div class="bg-slate-900 border border-construction-border rounded-2xl p-5 w-full max-w-sm">
-    <h3 id="material-modal-title" class="text-sm font-bold uppercase text-slate-200 tracking-widest mb-4">Add Material</h3>
-    <div class="space-y-3">
-      <div>
-        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Material Name *</label>
-        <input type="text" id="mat-name" placeholder="e.g. Safety Helmet" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Category</label>
-          <select id="mat-category" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-            <option value="PPE">PPE ↔ CTO Sync</option>
-            <option value="Safety">Safety ↔ CTO Sync</option>
-            <option value="Civil">Civil</option>
-            <option value="Electrical">Electrical</option>
-            <option value="Tools">Tools</option>
-            <option value="Other">Other</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Unit *</label>
-          <input type="text" id="mat-unit" placeholder="Nos / Pairs / Bags" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-        </div>
-      </div>
-      <div>
-        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Min Stock Alert (0 = no alert)</label>
-        <input type="number" id="mat-min-stock" min="0" placeholder="0" value="0" class="w-full px-3 py-2 bg-slate-800 border border-construction-border rounded-lg text-slate-100 text-sm">
-      </div>
-      <p class="text-[9px] text-blue-400">PPE &amp; Safety categories auto-sync to CTO Connect.</p>
-      <div class="flex gap-2 pt-1">
-        <button onclick="closeMaterialModal()" class="flex-1 py-2 bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs rounded-lg uppercase transition-colors">Cancel</button>
-        <button onclick="saveMaterial()" class="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg uppercase transition-colors">Save</button>
-      </div>
+<!-- Bottom sheet / modal -->
+<div id="sheet" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4" onclick="if(event.target===this) closeSheet()">
+  <div class="card sheet-in w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-b-none sm:rounded-b-[14px]">
+    <div class="sticky top-0 bg-construction-cardBg z-10 flex items-center justify-between px-4 py-3 border-b border-construction-border">
+      <h3 id="sheet-title" class="text-sm font-black uppercase tracking-widest text-slate-100"></h3>
+      <button onclick="closeSheet()" class="w-8 h-8 rounded-lg hover:bg-slate-800 flex items-center justify-center text-slate-400"><i data-lucide="x" class="w-4 h-4"></i></button>
     </div>
+    <div id="sheet-body" class="p-4"></div>
   </div>
 </div>
 
 <!-- Toast -->
-<div id="toast" class="fixed top-4 right-4 z-[200] hidden max-w-xs w-full px-4 py-3 rounded-xl text-sm font-semibold text-white shadow-2xl"></div>
+<div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[200] max-w-sm w-[92%] px-4 py-3 rounded-xl text-sm font-semibold text-white shadow-2xl"></div>
 
-<!-- ═══════════════════════════════════════════════════════════
-     JAVASCRIPT
-═══════════════════════════════════════════════════════════ -->
 <script>
-// ── CONFIG ───────────────────────────────────────────────
+// ════════════════════════════════════════════════════════════
+//  CORE — pure functions (no DOM). Tested separately.
+// ════════════════════════════════════════════════════════════
+// <CORE>
 const SAFETY_CATEGORIES = ['PPE', 'Safety'];
+const CATS = ['PPE', 'Safety', 'Civil', 'Electrical', 'Tools', 'Other'];
+const RET_CONDS = [
+  { id: 'Good',      field: 'retGood',      label: 'Good · Reusable', short: 'Reusable',   icon: 'check-circle-2', seg: 'g', chip: 'text-emerald-300 bg-emerald-500/15', bar: '#22c55e' },
+  { id: 'Damaged',   field: 'retDamaged',   label: 'Damaged',         short: 'Damaged',    icon: 'alert-triangle', seg: 'a', chip: 'text-amber-300 bg-amber-500/15',     bar: '#f59e0b' },
+  { id: 'NotUsable', field: 'retNotUsable', label: 'Not Usable',      short: 'Not Usable', icon: 'ban',            seg: 'o', chip: 'text-orange-300 bg-orange-500/15',   bar: '#fb923c' },
+  { id: 'Condemned', field: 'retCondemned', label: 'Condemned',       short: 'Condemned',  icon: 'trash-2',        seg: 'r', chip: 'text-red-300 bg-red-500/15',         bar: '#ef4444' },
+];
 
+const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
+const r2  = n => Math.round(n * 100) / 100;
+const norm = s => String(s == null ? '' : s).trim().replace(/\s+/g, ' ').toLowerCase();
+
+// Items that are lent out and expected back are tracked as "in contractor's hand".
+// Consumables (cement, sand …) are treated as consumed on issue.
+function isReturnable(m) {
+  if (m && m.returnable !== undefined && m.returnable !== null) return !!m.returnable;
+  return ['PPE', 'Safety', 'Tools', 'Electrical'].includes(m && m.category);
+}
+
+// Which contractor "owns" an outward entry (labour belongs to a contractor)
+function contractorOf(e) {
+  if (e.issuedToType === 'Site') return '';
+  return (e.contractorName || (e.issuedToType === 'Contractor' ? e.issuedToName : '') || 'Unassigned').trim();
+}
+
+function computeAll(state) {
+  const mats = state.materials || [];
+  const items = {};
+  mats.forEach(m => {
+    items[m.id] = { m, totalIn: 0, totalOut: 0, outSite: 0, outHeld: 0,
+      retGood: 0, retDamaged: 0, retNotUsable: 0, retCondemned: 0, inHand: 0 };
+  });
+  const holdings = {};
+  const ensureH = name => {
+    const k = norm(name);
+    if (!holdings[k]) holdings[k] = { key: k, name: String(name).trim(), items: {} };
+    return holdings[k];
+  };
+  const ensureHI = (h, m) => {
+    if (!h.items[m.id]) h.items[m.id] = { matId: m.id, name: m.name, category: m.category, unit: m.unit,
+      issued: 0, returned: 0, retGood: 0, retDamaged: 0, retNotUsable: 0, retCondemned: 0, inHand: 0,
+      lastIssue: '', lastReturn: '', condNew: 0, condOld: 0 };
+    return h.items[m.id];
+  };
+
+  (state.inward || []).forEach(e => { const x = items[e.materialId]; if (x) x.totalIn += num(e.qty); });
+
+  (state.outward || []).forEach(e => {
+    const x = items[e.materialId]; if (!x) return;
+    const q = num(e.qty);
+    x.totalOut += q;
+    if (e.issuedToType === 'Site') { x.outSite += q; return; }
+    x.outHeld += q;
+    if (isReturnable(x.m)) {
+      const hi = ensureHI(ensureH(contractorOf(e)), x.m);
+      hi.issued += q;
+      if ((e.date || '') > hi.lastIssue) hi.lastIssue = e.date || '';
+      if ((e.condition || 'New') === 'New') hi.condNew += q; else hi.condOld += q;
+    }
+  });
+
+  (state.returns || []).forEach(e => {
+    const x = items[e.materialId]; if (!x) return;
+    const cd = RET_CONDS.find(c => c.id === e.condition); if (!cd) return;
+    const q = num(e.qty);
+    x[cd.field] += q;
+    if (isReturnable(x.m)) {
+      const hi = ensureHI(ensureH(e.contractorName || 'Unassigned'), x.m);
+      hi.returned += q; hi[cd.field] += q;
+      if ((e.date || '') > hi.lastReturn) hi.lastReturn = e.date || '';
+    }
+  });
+
+  Object.values(holdings).forEach(h => {
+    h.totalInHand = 0; h.lines = 0; h.totalIssued = 0; h.totalReturned = 0;
+    Object.values(h.items).forEach(hi => {
+      ['issued', 'returned', 'retGood', 'retDamaged', 'retNotUsable', 'retCondemned', 'condNew', 'condOld']
+        .forEach(f => { hi[f] = r2(hi[f]); });
+      hi.inHand = r2(hi.issued - hi.returned);
+      items[hi.matId].inHand = r2(items[hi.matId].inHand + hi.inHand);
+      h.totalInHand = r2(h.totalInHand + hi.inHand);
+      h.totalIssued = r2(h.totalIssued + hi.issued);
+      h.totalReturned = r2(h.totalReturned + hi.returned);
+      if (hi.inHand > 0) h.lines++;
+    });
+  });
+
+  Object.values(items).forEach(x => {
+    x.totalIn = r2(x.totalIn); x.totalOut = r2(x.totalOut); x.outSite = r2(x.outSite); x.outHeld = r2(x.outHeld);
+    x.retGood = r2(x.retGood); x.retDamaged = r2(x.retDamaged); x.retNotUsable = r2(x.retNotUsable); x.retCondemned = r2(x.retCondemned);
+    x.usable = r2(x.totalIn - x.totalOut + x.retGood);
+    x.damaged = x.retDamaged; x.notUsable = x.retNotUsable; x.condemned = x.retCondemned;
+    x.total = r2(x.usable + x.inHand + x.damaged + x.notUsable);
+    x.low = num(x.m.minStock) > 0 && x.usable <= num(x.m.minStock);
+  });
+  return { items, holdings };
+}
+
+function getInHand(state, contractorName, matId) {
+  const h = computeAll(state).holdings[norm(contractorName)];
+  return h && h.items[matId] ? h.items[matId].inHand : 0;
+}
+
+// Returns an error string if the state has negative store stock / negative holding, else null
+function stockViolation(state) {
+  const c = computeAll(state);
+  for (const x of Object.values(c.items)) {
+    if (x.usable < -0.0001) return `${x.m.name}: store stock would become negative (${x.usable} ${x.m.unit})`;
+  }
+  for (const h of Object.values(c.holdings)) {
+    for (const hi of Object.values(h.items)) {
+      if (hi.inHand < -0.0001) return `${h.name} · ${hi.name}: contractor holding would become negative`;
+    }
+  }
+  return null;
+}
+
+const sortKey = e => (e.date || '') + '|' + (e.createdAt || e.issuedAt || e.addedAt || e.id || '');
+const byNewest = (a, b) => sortKey(b).localeCompare(sortKey(a));
+
+// Safety-only data pushed to CTO Connect
+function deriveSafety(state) {
+  const c = computeAll(state);
+  const now = new Date().toISOString();
+  const safeMats = (state.materials || []).filter(m => SAFETY_CATEGORIES.includes(m.category));
+  const ids = new Set(safeMats.map(m => m.id));
+  const items = safeMats.map(m => {
+    const x = c.items[m.id];
+    return { id: m.id, name: m.name, category: m.category, unit: m.unit, returnable: isReturnable(m),
+      totalIn: x.totalIn, totalOut: x.totalOut, stock: x.usable, withContractors: x.inHand,
+      damaged: x.damaged, notUsable: x.notUsable, condemned: x.condemned, total: x.total,
+      minStock: num(m.minStock), lowStock: x.low };
+  });
+  const contractors = Object.values(c.holdings).map(h => ({
+    name: h.name,
+    items: Object.values(h.items).filter(i => ids.has(i.matId) && (i.issued > 0 || i.returned > 0)).map(i => ({
+      matId: i.matId, name: i.name, category: i.category, unit: i.unit, issued: i.issued, returned: i.returned, inHand: i.inHand,
+      retGood: i.retGood, retDamaged: i.retDamaged, retNotUsable: i.retNotUsable, retCondemned: i.retCondemned,
+      lastIssue: i.lastIssue, lastReturn: i.lastReturn, condNew: i.condNew, condOld: i.condOld })),
+  })).filter(h => h.items.length)
+     .map(h => ({ ...h, totalInHand: r2(h.items.reduce((s, i) => s + i.inHand, 0)) }))
+     .sort((a, b) => a.name.localeCompare(b.name));
+  const issues = (state.outward || []).filter(e => ids.has(e.materialId)).sort(byNewest).slice(0, 150).map(e => ({
+    id: e.id, date: e.date || '', materialName: e.materialName, materialCategory: e.materialCategory, unit: e.unit, qty: e.qty,
+    issuedToType: e.issuedToType || 'Contractor', issuedToName: e.issuedToName || '', contractorName: e.contractorName || '',
+    labourId: e.labourId || '', toSite: e.toSite || '', condition: e.condition || 'New', purpose: e.purpose || '' }));
+  const returns = (state.returns || []).filter(e => ids.has(e.materialId)).sort(byNewest).slice(0, 150).map(e => ({
+    id: e.id, date: e.date || '', materialName: e.materialName, materialCategory: e.materialCategory, unit: e.unit, qty: e.qty,
+    contractorName: e.contractorName || '', condition: e.condition, returnedBy: e.returnedBy || '', remarks: e.remarks || '' }));
+  return {
+    safetyStock:    { lastSync: now, items },
+    safetyHoldings: { lastSync: now, contractors },
+    safetyIssues:   { lastSync: now, entries: issues },
+    safetyReturns:  { lastSync: now, entries: returns },
+  };
+}
+// </CORE>
+
+// ════════════════════════════════════════════════════════════
+//  APP STATE & DEFAULTS
+// ════════════════════════════════════════════════════════════
 let db = null;
 let currentUser = null;
-let dbState = { users: [], materials: [], inward: [], outward: [] };
+let ctoContractors = [];            // names read from CTO Connect (suggestions only)
+let dbState = { users: [], materials: [], inward: [], outward: [], returns: [], contractors: [], sites: [] };
 let activeTab = 'dashboard';
-let matModalEditId = null;
-let matCurrentFilter = 'all';
 
-// Default materials (pre-loaded on first run)
 const DEFAULT_USERS = [
   { id: 'str-0', username: 'storeincharge', fullname: 'Store Incharge', role: 'Store Incharge', pin: '33333' },
 ];
 const DEFAULT_MATERIALS = [
-  // PPE — syncs to CTO Connect
-  { id: 'm-1',  name: 'Safety Helmet',          category: 'PPE',    unit: 'Nos',   minStock: 10 },
+  { id: 'm-1',  name: 'Safety Helmet',           category: 'PPE',    unit: 'Nos',   minStock: 10 },
   { id: 'm-2',  name: 'Safety Shoes',            category: 'PPE',    unit: 'Pairs', minStock: 5  },
   { id: 'm-3',  name: 'Safety Vest / Jacket',    category: 'PPE',    unit: 'Nos',   minStock: 10 },
-  { id: 'm-4',  name: 'Hand Gloves',             category: 'PPE',    unit: 'Pairs', minStock: 20 },
+  { id: 'm-4',  name: 'Hand Gloves',             category: 'PPE',    unit: 'Pairs', minStock: 20, returnable: false },
   { id: 'm-5',  name: 'Safety Goggles',          category: 'PPE',    unit: 'Nos',   minStock: 10 },
-  { id: 'm-6',  name: 'Dust Mask / N95',         category: 'PPE',    unit: 'Nos',   minStock: 50 },
-  { id: 'm-7',  name: 'Ear Muffs / Ear Plugs',  category: 'PPE',    unit: 'Nos',   minStock: 20 },
+  { id: 'm-6',  name: 'Dust Mask / N95',         category: 'PPE',    unit: 'Nos',   minStock: 50, returnable: false },
+  { id: 'm-7',  name: 'Ear Muffs / Ear Plugs',   category: 'PPE',    unit: 'Nos',   minStock: 20 },
   { id: 'm-8',  name: 'Full Body Harness',       category: 'PPE',    unit: 'Nos',   minStock: 5  },
   { id: 'm-9',  name: 'Safety Belt / Lanyard',   category: 'PPE',    unit: 'Nos',   minStock: 5  },
   { id: 'm-10', name: 'Reflective Safety Jacket',category: 'PPE',    unit: 'Nos',   minStock: 10 },
   { id: 'm-11', name: 'Face Shield',             category: 'PPE',    unit: 'Nos',   minStock: 5  },
-  // Safety — also syncs to CTO Connect
   { id: 'm-12', name: 'First Aid Kit',           category: 'Safety', unit: 'Kit',   minStock: 2  },
   { id: 'm-13', name: 'Fire Extinguisher',       category: 'Safety', unit: 'Nos',   minStock: 2  },
-  { id: 'm-14', name: 'Caution Tape / Barricade',category: 'Safety', unit: 'Roll',  minStock: 5  },
+  { id: 'm-14', name: 'Caution Tape / Barricade',category: 'Safety', unit: 'Roll',  minStock: 5, returnable: false },
   { id: 'm-15', name: 'Safety Signage',          category: 'Safety', unit: 'Nos',   minStock: 5  },
   { id: 'm-16', name: 'Safety Net',              category: 'Safety', unit: 'Sqm',   minStock: 0  },
-  // Civil
   { id: 'm-20', name: 'Cement',                  category: 'Civil',  unit: 'Bags',  minStock: 0  },
   { id: 'm-21', name: 'Marble Tiles',            category: 'Civil',  unit: 'Sqft',  minStock: 0  },
   { id: 'm-22', name: 'Sand',                    category: 'Civil',  unit: 'Cu.ft', minStock: 0  },
   { id: 'm-23', name: 'Steel Rods',              category: 'Civil',  unit: 'Nos',   minStock: 0  },
-  // Electrical
   { id: 'm-30', name: 'Extension Cord',          category: 'Electrical', unit: 'Nos', minStock: 0 },
-  // Tools
   { id: 'm-40', name: 'Hand Tools Set',          category: 'Tools',  unit: 'Set',   minStock: 0  },
 ];
 
-// ── FIREBASE ─────────────────────────────────────────────
+// ════════════════════════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const icons = () => { try { lucide.createIcons(); } catch (e) {} };
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function fmtDate(d) {
+  if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return d || '—';
+  return `${d.slice(8, 10)} ${MON[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+}
+const uid = p => p + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+const fmtQty = n => { const v = r2(num(n)); return v.toLocaleString('en-IN', { maximumFractionDigits: 2 }); };
+
+const CAT_STYLE = {
+  PPE:        { icon: 'hard-hat',     chip: 'text-orange-300 bg-orange-500/15', box: 'grad-orange text-orange-400 border-orange-500/30' },
+  Safety:     { icon: 'shield-check', chip: 'text-red-300 bg-red-500/15',       box: 'grad-red text-red-400 border-red-500/30' },
+  Civil:      { icon: 'construction', chip: 'text-amber-300 bg-amber-500/15',   box: 'grad-amber text-amber-400 border-amber-500/30' },
+  Electrical: { icon: 'zap',          chip: 'text-yellow-300 bg-yellow-500/15', box: 'grad-amber text-yellow-400 border-yellow-500/30' },
+  Tools:      { icon: 'wrench',       chip: 'text-blue-300 bg-blue-500/15',     box: 'grad-blue text-blue-400 border-blue-500/30' },
+  Other:      { icon: 'package',      chip: 'text-slate-300 bg-slate-500/15',   box: 'grad-blue text-slate-400 border-slate-500/30' },
+};
+const catStyle = c => CAT_STYLE[c] || CAT_STYLE.Other;
+const catChip = c => `<span class="chip ${catStyle(c).chip}">${esc(c)}</span>`;
+const condOf = id => RET_CONDS.find(c => c.id === id) || RET_CONDS[0];
+const condChip = id => { const c = condOf(id); return `<span class="chip ${c.chip}">${c.short}</span>`; };
+const issueCondChip = c => (c === 'Old')
+  ? '<span class="chip text-slate-300 bg-slate-500/20">Old / Used</span>'
+  : '<span class="chip text-sky-300 bg-sky-500/15">New</span>';
+
+const TONES = {
+  green:  { t: 'text-emerald-400', g: 'grad-green',  b: 'border-emerald-500/30' },
+  amber:  { t: 'text-amber-400',   g: 'grad-amber',  b: 'border-amber-500/30' },
+  red:    { t: 'text-red-400',     g: 'grad-red',    b: 'border-red-500/30' },
+  orange: { t: 'text-orange-400',  g: 'grad-orange', b: 'border-orange-500/30' },
+  blue:   { t: 'text-blue-400',    g: 'grad-blue',   b: 'border-blue-500/30' },
+  purple: { t: 'text-purple-400',  g: 'grad-purple', b: 'border-purple-500/30' },
+};
+function statCard(icon, tone, label, value, sub) {
+  const k = TONES[tone];
+  return `<div class="card p-3.5 fade-in"><div class="flex items-start justify-between gap-2">
+    <div class="min-w-0"><p class="lbl !mb-1">${label}</p><p class="text-2xl font-black ${k.t} leading-none">${value}</p>
+    <p class="text-[10px] text-slate-500 mt-1.5 leading-tight">${sub || ''}</p></div>
+    <div class="w-10 h-10 rounded-xl ${k.g} border ${k.b} flex items-center justify-center shrink-0"><i data-lucide="${icon}" class="w-5 h-5 ${k.t}"></i></div>
+  </div></div>`;
+}
+// compact variant for 3-across rows on phones
+function miniStat(icon, tone, label, value, sub) {
+  const k = TONES[tone];
+  return `<div class="card p-3 fade-in"><div class="flex items-center gap-1.5 mb-1.5"><i data-lucide="${icon}" class="w-3.5 h-3.5 ${k.t} shrink-0"></i><p class="lbl !mb-0 leading-tight">${label}</p></div>
+    <p class="text-2xl font-black ${k.t} leading-none">${value}</p><p class="text-[10px] text-slate-500 mt-1.5 leading-tight">${sub || ''}</p></div>`;
+}
+const emptyBox = (icon, msg) => `<div class="card-soft p-6 text-center"><i data-lucide="${icon}" class="w-7 h-7 text-slate-600 mx-auto mb-2"></i><p class="text-xs text-slate-500">${msg}</p></div>`;
+
+let _toastT;
+function showToast(msg, type) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = `fixed top-4 left-1/2 -translate-x-1/2 z-[200] max-w-sm w-[92%] px-4 py-3 rounded-xl text-sm font-semibold text-white shadow-2xl ${type === 'error' ? 'bg-red-600' : 'bg-green-600'}`;
+  clearTimeout(_toastT);
+  _toastT = setTimeout(() => t.classList.add('hidden'), 3200);
+}
+
+// Segmented control helpers
+function seg(name, opts, sel, onchange) {
+  return `<div class="seg" data-seg="${name}">` + opts.map(o =>
+    `<button type="button" data-v="${o.v}" class="seg-b ${o.cls || ''} ${o.v === sel ? 'on' : ''}" onclick="segPick('${name}','${o.v}');${onchange || ''}">` +
+    `${o.i ? `<i data-lucide="${o.i}" class="w-3.5 h-3.5"></i>` : ''}${o.l}</button>`).join('') + '</div>';
+}
+function segPick(name, v) { document.querySelectorAll(`[data-seg="${name}"] .seg-b`).forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
+function segVal(name) { const b = document.querySelector(`[data-seg="${name}"] .seg-b.on`); return b ? b.dataset.v : ''; }
+
+function openSheet(title, body) {
+  $('sheet-title').textContent = title;
+  $('sheet-body').innerHTML = body;
+  $('sheet').classList.remove('hidden');
+  icons();
+}
+function closeSheet() { $('sheet').classList.add('hidden'); $('sheet-body').innerHTML = ''; }
+function askConfirm(msg, onYes, yesLabel) {
+  openSheet('Please confirm', `<p class="text-sm text-slate-300 mb-4">${esc(msg)}</p>
+    <div class="flex gap-2"><button class="btn btn-ghost flex-1" onclick="closeSheet()">Cancel</button>
+    <button id="confirm-yes" class="btn btn-red flex-1">${yesLabel || 'Delete'}</button></div>`);
+  $('confirm-yes').onclick = () => { closeSheet(); onYes(); };
+}
+
+// ════════════════════════════════════════════════════════════
+//  FIREBASE
+// ════════════════════════════════════════════════════════════
 function initFirebase() {
-  const apiKey    = document.getElementById('fb-apiKey').value.trim();
-  const authDomain= document.getElementById('fb-authDomain').value.trim();
-  const projectId = document.getElementById('fb-projectId').value.trim();
+  const apiKey = $('fb-apiKey').value.trim();
+  const authDomain = $('fb-authDomain').value.trim();
+  const projectId = $('fb-projectId').value.trim();
   if (!apiKey || !projectId) { showToast('Enter API Key and Project ID.', 'error'); return; }
   try {
     if (!firebase.apps.length) firebase.initializeApp({ apiKey, authDomain, projectId });
     db = firebase.firestore();
     localStorage.setItem('cpspl_store_fb', JSON.stringify({ apiKey, authDomain, projectId }));
     startFirestore();
-  } catch(e) { showToast('Firebase error: ' + e.message, 'error'); }
+  } catch (e) { showToast('Firebase error: ' + e.message, 'error'); }
 }
 
 function startFirestore() {
-  document.getElementById('view-firebase-setup').classList.add('hidden');
-  document.getElementById('view-login').classList.remove('hidden');
-
+  $('view-firebase-setup').classList.add('hidden');
+  if (!currentUser) $('view-login').classList.remove('hidden');
   db.collection('cpspl_store').doc('state').onSnapshot(snap => {
     if (!snap.exists) {
-      // First run — write defaults
       db.collection('cpspl_store').doc('state').set({
-        users: DEFAULT_USERS, materials: DEFAULT_MATERIALS,
-        inward: [], outward: [],
-        safetyStock: { lastSync: new Date().toISOString(), items: [] }
+        users: DEFAULT_USERS, materials: DEFAULT_MATERIALS, inward: [], outward: [], returns: [], contractors: [], sites: [],
+        ...deriveSafety({ materials: DEFAULT_MATERIALS, inward: [], outward: [], returns: [] }),
       });
       return;
     }
     const d = snap.data();
-    dbState.users     = d.users     || DEFAULT_USERS;
+    dbState.users     = d.users && d.users.length ? d.users : DEFAULT_USERS;
     dbState.materials = d.materials || DEFAULT_MATERIALS;
     dbState.inward    = d.inward    || [];
     dbState.outward   = d.outward   || [];
+    dbState.returns   = d.returns   || [];
+    dbState.contractors = d.contractors || [];
+    dbState.sites     = d.sites     || [];
+    dbState.lastSync  = (d.safetyStock && d.safetyStock.lastSync) || '';
     setStatus(true);
-    if (currentUser) refreshCurrentTab();
+    if (currentUser) refreshCurrentTab(); else tryRestoreSession();
   }, () => setStatus(false));
+  // Contractor names from CTO Connect — used only as typing suggestions
+  db.collection('cpspl_safety').doc('state').get().then(s => {
+    if (s.exists) ctoContractors = ((s.data().contractors) || []).map(c => c && c.name).filter(Boolean);
+  }).catch(() => {});
 }
 
 function setStatus(ok) {
-  ['firebase-status-dot','firebase-status-dot-m'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.style.background = ok ? '#22c55e' : '#ef4444';
-  });
-  const t = document.getElementById('firebase-status-txt');
-  if (t) t.textContent = ok ? 'Firebase connected' : 'Connection error';
+  ['firebase-status-dot', 'firebase-status-dot-m'].forEach(id => { const el = $(id); if (el) el.style.background = ok ? '#22c55e' : '#ef4444'; });
+  const t = $('firebase-status-txt'); if (t) t.textContent = ok ? 'Firebase connected' : 'Connection error';
 }
 
-function pushToFirebase(update) {
-  if (!db) return;
-  db.collection('cpspl_store').doc('state').update(update)
-    .then(syncSafetyStock)
-    .catch(e => showToast('Save failed: ' + e.message, 'error'));
+// Single atomic write: the changed arrays + the safety data for CTO Connect
+function commit(partial, okMsg) {
+  if (!db) { showToast('Not connected to Firebase.', 'error'); return Promise.reject(new Error('offline')); }
+  const next = { ...dbState, ...partial };
+  const derived = deriveSafety(next);
+  return db.collection('cpspl_store').doc('state').update({ ...partial, ...derived })
+    .then(() => { if (okMsg) showToast(okMsg, 'success'); })
+    .catch(e => { showToast('Save failed: ' + e.message, 'error'); throw e; });
+}
+function manualSync() {
+  commit({}, 'Synced to CTO Connect.').catch(() => {});
 }
 
-// Safety-category stock + issues written back to Firestore so CTO Connect can read it
-function syncSafetyStock() {
-  const safetyMats = dbState.materials.filter(m => SAFETY_CATEGORIES.includes(m.category));
-  const safetyMatIds = new Set(safetyMats.map(m => m.id));
-
-  const items = safetyMats.map(m => {
-    const totalIn  = dbState.inward .filter(e => e.materialId === m.id).reduce((s,e) => s + Number(e.qty || 0), 0);
-    const totalOut = dbState.outward.filter(e => e.materialId === m.id).reduce((s,e) => s + Number(e.qty || 0), 0);
-    const stock    = Math.max(0, totalIn - totalOut);
-    return { id: m.id, name: m.name, category: m.category, unit: m.unit, totalIn, totalOut, stock, minStock: m.minStock || 0, lowStock: stock <= (m.minStock || 0) && m.minStock > 0 };
-  });
-
-  // Sync last 90 days of outward issues for safety materials
-  const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 90);
-  const safetyIssues = dbState.outward
-    .filter(e => safetyMatIds.has(e.materialId) && (!e.date || new Date(e.date) >= cutoff))
-    .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))
-    .slice(0, 200)
-    .map(e => ({
-      id: e.id, date: e.date, materialName: e.materialName, materialCategory: e.materialCategory,
-      unit: e.unit, qty: e.qty, issuedToType: e.issuedToType, issuedToName: e.issuedToName,
-      labourId: e.labourId || '', purpose: e.purpose || '', issuedBy: e.issuedBy || '',
-    }));
-
-  if (db) db.collection('cpspl_store').doc('state').update({
-    safetyStock:  { lastSync: new Date().toISOString(), items },
-    safetyIssues: { lastSync: new Date().toISOString(), entries: safetyIssues },
-  });
+// Canonical contractor / site names so "abc" and "ABC" never split a holding
+function allContractorNames() {
+  const seen = {}, out = [];
+  const add = n => { const k = norm(n); if (k && !seen[k]) { seen[k] = 1; out.push(String(n).trim()); } };
+  (dbState.contractors || []).forEach(add);
+  Object.values(computeAll(dbState).holdings).forEach(h => add(h.name));
+  ctoContractors.forEach(add);
+  return out.sort((a, b) => a.localeCompare(b));
+}
+function canonName(name) {
+  const k = norm(name);
+  const hit = allContractorNames().find(n => norm(n) === k);
+  return hit || String(name).trim().replace(/\s+/g, ' ');
+}
+function withNewName(list, name) {
+  return (list || []).some(n => norm(n) === norm(name)) ? list : [...(list || []), name];
 }
 
-// ── AUTH ─────────────────────────────────────────────────
+// ════════════════════════════════════════════════════════════
+//  AUTH & NAVIGATION
+// ════════════════════════════════════════════════════════════
 function triggerLogin() {
-  const u = document.getElementById('login-username').value.trim().toLowerCase();
-  const p = document.getElementById('login-pin').value.trim();
+  const u = $('login-username').value.trim().toLowerCase();
+  const p = $('login-pin').value.trim();
   if (!dbState.users.length) { showToast('Loading… please wait.', 'error'); return; }
   const user = dbState.users.find(x => x.username.toLowerCase() === u && String(x.pin) === p);
   if (!user) { showToast('Invalid username or PIN.', 'error'); return; }
-  authenticateSession(user);
-}
-
-function authenticateSession(user) {
   currentUser = user;
-  document.getElementById('view-login').classList.add('hidden');
-  document.getElementById('view-app').classList.remove('hidden');
-  document.getElementById('sidebar-user-name').textContent = user.fullname;
-  document.getElementById('sidebar-user-role').textContent = user.role;
-  document.getElementById('mobile-user-label').textContent = user.role;
-  buildDynamicNavs();
+  try { sessionStorage.setItem('cpspl_store_user', user.id); } catch (e) {}
+  enterApp();
+}
+function enterApp() {
+  $('view-login').classList.add('hidden');
+  $('view-app').classList.remove('hidden');
+  $('sidebar-user-name').textContent = currentUser.fullname;
+  $('sidebar-user-role').textContent = currentUser.role;
+  $('mobile-user-label').textContent = currentUser.role;
+  buildNavs();
   switchTab('dashboard');
 }
-
 function logoutUser() {
   currentUser = null;
-  document.getElementById('view-app').classList.add('hidden');
-  document.getElementById('view-login').classList.remove('hidden');
-  ['login-username','login-pin'].forEach(id => document.getElementById(id).value = '');
+  try { sessionStorage.removeItem('cpspl_store_user'); } catch (e) {}
+  closeSheet();
+  $('view-app').classList.add('hidden');
+  $('view-login').classList.remove('hidden');
+  ['login-username', 'login-pin'].forEach(id => $(id).value = '');
 }
 
-// ── NAVIGATION ───────────────────────────────────────────
-function buildDynamicNavs() {
-  const isIncharge = currentUser.role === 'Store Incharge';
-  const navItems = [
-    { id: 'dashboard',      icon: 'layout-dashboard',   label: 'Dashboard',      mLabel: 'Home'    },
-    { id: 'materials',      icon: 'package',             label: 'Materials',      mLabel: 'Items'   },
-    { id: 'inward',         icon: 'arrow-down-to-line',  label: 'Inward (GRN)',   mLabel: 'Inward'  },
-    { id: 'outward',        icon: 'arrow-up-from-line',  label: 'Outward / Issue',mLabel: 'Outward' },
-    { id: 'ledger',         icon: 'book-open',           label: 'Stock & Ledger', mLabel: 'Ledger'  },
-    { id: 'reports-store',  icon: 'file-bar-chart-2',    label: 'Reports',        mLabel: 'Reports' },
-  ];
-  if (isIncharge) navItems.push({ id: 'admin-store', icon: 'settings', label: 'Admin', mLabel: 'Admin' });
+const NAV = [
+  { id: 'dashboard',  icon: 'layout-dashboard',  label: 'Dashboard',       m: 'Home' },
+  { id: 'inward',     icon: 'arrow-down-to-line', label: 'Inward (GRN)',    m: 'Inward' },
+  { id: 'outward',    icon: 'arrow-up-from-line', label: 'Outward / Issue', m: 'Outward' },
+  { id: 'returns',    icon: 'undo-2',             label: 'Returns',         m: 'Returns' },
+  { id: 'contractors',icon: 'users',              label: 'Contractor Holding', m: 'Contractors' },
+  { id: 'ledger',     icon: 'boxes',              label: 'Stock & Ledger',  m: 'Stock' },
+  { id: 'materials',  icon: 'package',            label: 'Materials Master',m: 'Materials' },
+  { id: 'reports',    icon: 'file-bar-chart-2',   label: 'Reports',         m: 'Reports' },
+  { id: 'admin',      icon: 'settings',           label: 'Admin',           m: 'Admin', incharge: true },
+];
+const MOBILE_MAIN = ['dashboard', 'inward', 'outward', 'returns'];
+function navItems() { return NAV.filter(n => !n.incharge || currentUser.role === 'Store Incharge'); }
 
-  document.getElementById('desktop-sidebar-nav').innerHTML = navItems.map(n => `
+function buildNavs() {
+  const items = navItems();
+  $('desktop-sidebar-nav').innerHTML = items.map(n => `
     <button onclick="switchTab('${n.id}')" data-tab-desktop="${n.id}"
-      class="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm text-left font-medium transition-all text-slate-300 hover:bg-slate-800">
-      <i data-lucide="${n.icon}" class="w-4 h-4 shrink-0"></i><span>${n.label}</span>
-    </button>`).join('');
-
-  // Mobile: show first 5 only (screen space)
-  const mobileItems = navItems.slice(0, 5);
-  document.getElementById('mobile-nav').innerHTML = mobileItems.map(n => `
-    <button onclick="switchTab('${n.id}')" data-tab-mobile="${n.id}"
-      class="flex flex-col items-center justify-center text-slate-400 hover:text-blue-400 transition-all py-1 px-2.5">
-      <i data-lucide="${n.icon}" class="w-5 h-5 mb-0.5"></i>
-      <span class="text-[9px] font-medium">${n.mLabel}</span>
-    </button>`).join('');
-
-  lucide.createIcons();
+      class="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm text-left font-semibold transition-all text-slate-400 hover:bg-slate-800 hover:text-slate-200">
+      <i data-lucide="${n.icon}" class="w-4 h-4 shrink-0"></i><span>${n.label}</span></button>`).join('');
+  const main = items.filter(n => MOBILE_MAIN.includes(n.id));
+  $('mobile-nav').innerHTML = main.map(n => `
+    <button onclick="switchTab('${n.id}')" data-tab-mobile="${n.id}" class="flex flex-col items-center justify-center text-slate-500 transition-all py-1.5 px-3 min-w-[56px]">
+      <i data-lucide="${n.icon}" class="w-5 h-5 mb-0.5"></i><span class="text-[9px] font-bold uppercase tracking-wide">${n.m}</span></button>`).join('') + `
+    <button onclick="openMore()" data-tab-mobile="more" class="flex flex-col items-center justify-center text-slate-500 py-1.5 px-3 min-w-[56px]">
+      <i data-lucide="layout-grid" class="w-5 h-5 mb-0.5"></i><span class="text-[9px] font-bold uppercase tracking-wide">More</span></button>`;
+  icons();
+}
+function openMore() {
+  const rest = navItems().filter(n => !MOBILE_MAIN.includes(n.id));
+  openSheet('More', `<div class="grid grid-cols-3 gap-2.5">` + rest.map(n => `
+    <button onclick="closeSheet();switchTab('${n.id}')" class="card-soft p-3 flex flex-col items-center gap-1.5 text-slate-300 hover:text-orange-400">
+      <i data-lucide="${n.icon}" class="w-6 h-6"></i><span class="text-[10px] font-bold uppercase tracking-wide text-center">${n.m}</span></button>`).join('') + `
+    <button onclick="closeSheet();logoutUser()" class="card-soft p-3 flex flex-col items-center gap-1.5 text-red-400">
+      <i data-lucide="log-out" class="w-6 h-6"></i><span class="text-[10px] font-bold uppercase tracking-wide">Sign out</span></button></div>
+    <div class="flex items-center gap-1.5 mt-4 justify-center"><span class="text-[10px] text-slate-500">${esc(currentUser.fullname)} · ${esc(currentUser.role)}</span></div>`);
 }
 
-function switchTab(tabId) {
+const VIEWS = NAV.map(n => n.id);
+function switchTab(id) {
   if (!currentUser) return;
-  activeTab = tabId;
-  ['dashboard','materials','inward','outward','ledger','reports-store','admin-store'].forEach(v => {
-    const el = document.getElementById('view-' + v);
-    if (el) el.classList.add('hidden');
-  });
-  const target = document.getElementById('view-' + tabId);
-  if (target) target.classList.remove('hidden');
+  activeTab = id;
+  VIEWS.forEach(v => { const el = $('view-' + v); if (el) el.classList.add('hidden'); });
+  const t = $('view-' + id); if (t) t.classList.remove('hidden');
   document.querySelectorAll('[data-tab-desktop]').forEach(b => {
-    const active = b.getAttribute('data-tab-desktop') === tabId;
-    b.classList.toggle('text-blue-400', active);
-    b.classList.toggle('bg-slate-800', active);
+    const on = b.dataset.tabDesktop === id;
+    b.classList.toggle('bg-orange-500/15', on); b.classList.toggle('text-orange-400', on);
+    b.classList.toggle('text-slate-400', !on);
   });
   document.querySelectorAll('[data-tab-mobile]').forEach(b => {
-    b.classList.toggle('text-blue-400', b.getAttribute('data-tab-mobile') === tabId);
+    const on = b.dataset.tabMobile === id || (b.dataset.tabMobile === 'more' && !MOBILE_MAIN.includes(id));
+    b.classList.toggle('text-orange-400', on); b.classList.toggle('text-slate-500', !on);
   });
+  const nav = NAV.find(n => n.id === id); $('mobile-title').textContent = nav ? nav.m : '';
+  $('main').scrollTop = 0;
   refreshCurrentTab();
-  lucide.createIcons();
 }
-
 function refreshCurrentTab() {
-  if (activeTab === 'dashboard')      renderDashboard();
-  else if (activeTab === 'materials') renderMaterialsList();
-  else if (activeTab === 'inward')    { populateMaterialDropdowns(); renderInwardHistory(); }
-  else if (activeTab === 'outward')   { populateMaterialDropdowns(); renderOutwardHistory(); }
-  else if (activeTab === 'ledger')    { renderStockLedger(); populateLedgerDropdown(); }
-  else if (activeTab === 'reports-store') renderReports();
-  else if (activeTab === 'admin-store')   renderAdminUsers();
+  const fn = { dashboard: renderDashboard, materials: renderMaterials, inward: renderInward, outward: renderOutward,
+    returns: renderReturns, contractors: renderContractors, ledger: () => { renderStock(); fillLedgerSelect(); },
+    reports: renderReports, admin: renderAdmin }[activeTab];
+  if (fn) fn();
+  icons();
+}
+</script>
+<script>
+// ════════════════════════════════════════════════════════════
+//  RENDERERS
+// ════════════════════════════════════════════════════════════
+const pillRow = (items, sel, fn) => items.map(i =>
+  `<button class="pill ${i.v === sel ? 'on' : ''}" onclick="${fn}('${i.v}')">${i.l}</button>`).join('');
+const matchQ = (q, ...fields) => !q || fields.some(f => String(f || '').toLowerCase().includes(q));
+const iconBtn = (icon, fn, cls) => `<button onclick="${fn}" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-800 ${cls || 'hover:text-red-400'} shrink-0"><i data-lucide="${icon}" class="w-4 h-4"></i></button>`;
+
+// ───────────────────────── DASHBOARD ─────────────────────────
+function lastNDays(n) {
+  const base = Date.now() - new Date().getTimezoneOffset() * 60000;
+  const out = [];
+  for (let i = n - 1; i >= 0; i--) out.push(new Date(base - i * 864e5).toISOString().slice(0, 10));
+  return out;
+}
+function weekChart() {
+  const days = lastNDays(7);
+  const data = days.map(d => ({ d,
+    i: dbState.inward.filter(e => e.date === d).length,
+    o: dbState.outward.filter(e => e.date === d).length,
+    r: dbState.returns.filter(e => e.date === d).length }));
+  const max = Math.max(1, ...data.flatMap(x => [x.i, x.o, x.r]));
+  const DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const bar = (v, color) => `<div class="w-2.5 rounded-t" style="height:${Math.max(v ? 6 : 2, v / max * 100)}%;background:${v ? color : '#222d41'}" title="${v}"></div>`;
+  return `<div class="card p-4"><div class="flex items-center justify-between mb-3">
+      <h3 class="text-xs font-black uppercase text-slate-300 tracking-widest flex items-center gap-1.5"><i data-lucide="bar-chart-3" class="w-3.5 h-3.5 text-orange-400"></i> Last 7 days</h3>
+      <div class="flex gap-3 text-[9px] font-bold uppercase text-slate-500">
+        <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-sm inline-block bg-emerald-500"></i>In</span>
+        <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-sm inline-block bg-red-500"></i>Out</span>
+        <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-sm inline-block bg-amber-500"></i>Return</span></div></div>
+    <div class="flex items-end justify-between gap-1 h-24">` + data.map(x => `
+      <div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+        <div class="flex items-end gap-0.5 h-full w-full justify-center">${bar(x.i, '#22c55e')}${bar(x.o, '#ef4444')}${bar(x.r, '#f59e0b')}</div>
+        <span class="text-[9px] text-slate-500 font-semibold">${DN[new Date(x.d + 'T00:00:00').getDay()]}</span></div>`).join('') + `</div>
+    <p class="text-[9px] text-slate-600 mt-2">Number of entries per day</p></div>`;
+}
+function txRow(e, type) {
+  const meta = {
+    IN:  { icon: 'arrow-down-to-line', cls: 'text-emerald-400 bg-emerald-500/15', sign: '+', qc: 'text-emerald-400',
+           sub: e.supplier || (e.source === 'Site' ? 'From site' : 'Supplier') },
+    OUT: { icon: 'arrow-up-from-line', cls: 'text-red-400 bg-red-500/15', sign: '−', qc: 'text-red-400',
+           sub: e.issuedToType === 'Site' ? 'Site: ' + (e.toSite || e.issuedToName) : (e.issuedToName || '—') + (e.issuedToType === 'Labour' && e.contractorName ? ' · ' + e.contractorName : '') },
+    RET: { icon: 'undo-2', cls: 'text-amber-400 bg-amber-500/15', sign: '+', qc: 'text-amber-400', sub: (e.contractorName || '—') },
+  }[type];
+  return `<div class="card-soft px-3 py-2.5 flex items-center gap-3">
+    <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${meta.cls}"><i data-lucide="${meta.icon}" class="w-4 h-4"></i></div>
+    <div class="min-w-0 flex-1"><p class="text-xs font-bold text-slate-100 truncate">${esc(e.materialName)}</p>
+      <p class="text-[10px] text-slate-500 truncate">${fmtDate(e.date)} · ${esc(meta.sub)}</p></div>
+    <div class="text-right shrink-0"><p class="text-sm font-black ${meta.qc}">${meta.sign}${fmtQty(e.qty)}</p>
+      <p class="text-[9px] text-slate-500">${esc(e.unit)}${type === 'RET' ? ' · ' + condOf(e.condition).short : ''}</p></div></div>`;
 }
 
-// ── STOCK COMPUTATION ────────────────────────────────────
-function computeStock() {
-  return dbState.materials.map(m => {
-    const totalIn  = dbState.inward .filter(e => e.materialId === m.id).reduce((s,e) => s + Number(e.qty || 0), 0);
-    const totalOut = dbState.outward.filter(e => e.materialId === m.id).reduce((s,e) => s + Number(e.qty || 0), 0);
-    const stock    = Math.max(0, totalIn - totalOut);
-    return { ...m, totalIn, totalOut, stock, lowStock: m.minStock > 0 && stock <= m.minStock };
-  });
-}
-
-// ── DASHBOARD ────────────────────────────────────────────
 function renderDashboard() {
-  const stock = computeStock();
-  const lowItems = stock.filter(m => m.lowStock);
-  document.getElementById('dashboard-stock-cards').innerHTML = `
-    <div class="bg-slate-900 border border-construction-border rounded-xl p-3">
-      <p class="text-[9px] font-bold uppercase text-slate-400 tracking-wider mb-1">Materials</p>
-      <p class="text-2xl font-black text-blue-400">${dbState.materials.length}</p>
-      <p class="text-[9px] text-slate-500">In master list</p>
+  const c = computeAll(dbState);
+  const items = Object.values(c.items);
+  const holders = Object.values(c.holdings).filter(h => h.totalInHand > 0.0001).sort((a, b) => b.totalInHand - a.totalInHand);
+  const low = items.filter(x => x.low);
+  const inStore = items.filter(x => x.usable > 0).length;
+  const dmgLines = items.filter(x => x.damaged + x.notUsable > 0).length;
+  const condLines = items.filter(x => x.condemned > 0).length;
+  const lines = holders.reduce((s, h) => s + h.lines, 0);
+  const t = today();
+  const tIn = dbState.inward.filter(e => e.date === t).length;
+  const tOut = dbState.outward.filter(e => e.date === t).length;
+  const tRet = dbState.returns.filter(e => e.date === t).length;
+  const safety = items.filter(x => SAFETY_CATEGORIES.includes(x.m.category));
+
+  const safetyHtml = safety.length ? safety.map(x => {
+    const min = num(x.m.minStock);
+    const denom = Math.max(min * 2, x.usable, 1);
+    const pct = Math.min(100, x.usable / denom * 100);
+    const col = x.low ? '#ef4444' : (min > 0 && x.usable <= min * 1.5 ? '#f59e0b' : '#22c55e');
+    return `<div class="card-soft p-3"><div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${catStyle(x.m.category).box}"><i data-lucide="${catStyle(x.m.category).icon}" class="w-4 h-4"></i></div>
+      <div class="min-w-0 flex-1"><div class="flex items-center justify-between gap-2"><p class="text-xs font-bold text-slate-100 truncate">${esc(x.m.name)}</p>
+        <p class="text-sm font-black shrink-0" style="color:${col}">${fmtQty(x.usable)}<span class="text-[9px] font-normal text-slate-500 ml-0.5">${esc(x.m.unit)}</span></p></div>
+        <div class="bar-track mt-1.5"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div>
+        <p class="text-[9px] text-slate-500 mt-1">With contractors: <b class="text-amber-400">${fmtQty(x.inHand)}</b>${min > 0 ? ' · Min: ' + fmtQty(min) : ''}${x.damaged + x.notUsable > 0 ? ' · Dmg/NU: <b class="text-orange-400">' + fmtQty(x.damaged + x.notUsable) + '</b>' : ''}</p></div></div></div>`;
+  }).join('') : emptyBox('shield-check', 'No PPE / Safety materials yet.');
+
+  const topHtml = holders.length ? holders.slice(0, 5).map((h, i) => {
+    const max = holders[0].totalInHand || 1;
+    return `<button onclick="openContractorFromDash(this.dataset.k)" data-k="${esc(h.key)}" class="card-soft p-3 w-full text-left">
+      <div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2 min-w-0">
+        <span class="w-6 h-6 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-black flex items-center justify-center shrink-0">${i + 1}</span>
+        <p class="text-xs font-bold text-slate-100 truncate">${esc(h.name)}</p></div>
+        <p class="text-xs font-black text-amber-400 shrink-0">${fmtQty(h.totalInHand)} <span class="text-[9px] font-normal text-slate-500">in ${h.lines} item${h.lines > 1 ? 's' : ''}</span></p></div>
+      <div class="bar-track mt-2"><div class="bar-fill" style="width:${h.totalInHand / max * 100}%;background:#a855f7"></div></div></button>`;
+  }).join('') : emptyBox('users', 'No contractor is holding any material.');
+
+  const recent = [
+    ...dbState.inward.map(e => ({ ...e, _t: 'IN' })),
+    ...dbState.outward.map(e => ({ ...e, _t: 'OUT' })),
+    ...dbState.returns.map(e => ({ ...e, _t: 'RET' })),
+  ].sort(byNewest).slice(0, 8);
+
+  $('view-dashboard').innerHTML = `
+    <div class="flex items-center justify-between gap-2">
+      <div><h2 class="text-sm font-black uppercase tracking-widest text-orange-400 flex items-center gap-2"><i data-lucide="layout-dashboard" class="w-4 h-4"></i> Store Dashboard</h2>
+      <p class="text-[10px] text-slate-500 mt-0.5">${fmtDate(t)} · ${dbState.materials.length} materials</p></div>
+      <span class="chip ${dbState.lastSync ? 'text-emerald-300 bg-emerald-500/15' : 'text-slate-400 bg-slate-500/15'} flex items-center gap-1"><i data-lucide="refresh-cw" class="w-2.5 h-2.5"></i> CTO synced</span>
     </div>
-    <div class="bg-slate-900 border border-construction-border rounded-xl p-3">
-      <p class="text-[9px] font-bold uppercase text-slate-400 tracking-wider mb-1">Low Stock</p>
-      <p class="text-2xl font-black text-red-400">${lowItems.length}</p>
-      <p class="text-[9px] text-slate-500">Need reorder</p>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      ${statCard('warehouse', 'green', 'In Store', inStore, `of ${items.length} materials available`)}
+      ${statCard('users', 'purple', 'With Contractors', holders.length, `${lines} item line${lines === 1 ? '' : 's'} in hand`)}
+      ${statCard('bell-ring', 'red', 'Low Stock', low.length, low.length ? 'below minimum — reorder' : 'all above minimum')}
+      ${statCard('alert-triangle', 'amber', 'Damaged / Unusable', dmgLines, `${condLines} condemned line${condLines === 1 ? '' : 's'}`)}
     </div>
-    <div class="bg-slate-900 border border-construction-border rounded-xl p-3">
-      <p class="text-[9px] font-bold uppercase text-slate-400 tracking-wider mb-1">Inward Entries</p>
-      <p class="text-2xl font-black text-green-400">${dbState.inward.length}</p>
-      <p class="text-[9px] text-slate-500">Total receipts</p>
+    <div class="grid grid-cols-3 gap-2.5">
+      <button onclick="switchTab('inward')" class="card-soft p-3 text-left"><p class="lbl !mb-0.5 flex items-center gap-1"><i data-lucide="arrow-down-to-line" class="w-3 h-3 text-emerald-400"></i> Inward today</p><p class="text-xl font-black text-emerald-400">${tIn}</p></button>
+      <button onclick="switchTab('outward')" class="card-soft p-3 text-left"><p class="lbl !mb-0.5 flex items-center gap-1"><i data-lucide="arrow-up-from-line" class="w-3 h-3 text-red-400"></i> Outward today</p><p class="text-xl font-black text-red-400">${tOut}</p></button>
+      <button onclick="switchTab('returns')" class="card-soft p-3 text-left"><p class="lbl !mb-0.5 flex items-center gap-1"><i data-lucide="undo-2" class="w-3 h-3 text-amber-400"></i> Returns today</p><p class="text-xl font-black text-amber-400">${tRet}</p></button>
     </div>
-    <div class="bg-slate-900 border border-construction-border rounded-xl p-3">
-      <p class="text-[9px] font-bold uppercase text-slate-400 tracking-wider mb-1">Issues Made</p>
-      <p class="text-2xl font-black text-amber-400">${dbState.outward.length}</p>
-      <p class="text-[9px] text-slate-500">Total outward</p>
+    <div class="grid grid-cols-3 gap-2">
+      <button onclick="openInward()" class="btn btn-green"><i data-lucide="plus" class="w-4 h-4"></i> Inward</button>
+      <button onclick="openOutward()" class="btn btn-red"><i data-lucide="plus" class="w-4 h-4"></i> Issue</button>
+      <button onclick="openReturn()" class="btn btn-amber"><i data-lucide="plus" class="w-4 h-4"></i> Return</button>
     </div>
-  `;
-  const lowEl = document.getElementById('low-stock-list');
-  lowEl.innerHTML = lowItems.length === 0
-    ? '<p class="text-xs text-slate-500 italic">No low stock alerts 🎉</p>'
-    : lowItems.map(m => `
-      <div class="flex items-center justify-between bg-red-950/30 border border-red-900/40 rounded-lg px-3 py-2">
-        <div>
-          <p class="text-xs font-semibold text-slate-200">${m.name}</p>
-          <p class="text-[9px] text-red-400 uppercase">${m.category}</p>
-        </div>
-        <div class="text-right">
-          <p class="text-sm font-black text-red-400">${m.stock}<span class="text-[9px] font-normal ml-0.5">${m.unit}</span></p>
-          <p class="text-[9px] text-slate-500">Min: ${m.minStock}</p>
-        </div>
-      </div>`).join('');
-
-  const allTx = [
-    ...dbState.inward .map(e => ({ ...e, txType: 'IN' })),
-    ...dbState.outward.map(e => ({ ...e, txType: 'OUT' })),
-  ].sort((a,b) => b.id.localeCompare(a.id)).slice(0, 10);
-
-  const recentEl = document.getElementById('recent-transactions');
-  recentEl.innerHTML = allTx.length === 0
-    ? '<p class="text-xs text-slate-500 italic">No transactions yet.</p>'
-    : allTx.map(t => `
-      <div class="flex items-center justify-between bg-slate-900 border border-construction-border rounded-lg px-3 py-2">
-        <div class="flex items-center gap-2">
-          <span class="text-[9px] font-black px-1.5 py-0.5 rounded ${t.txType==='IN'?'bg-green-900/50 text-green-400':'bg-red-900/50 text-red-400'}">${t.txType}</span>
-          <div>
-            <p class="text-xs font-semibold text-slate-200">${t.materialName || '-'}</p>
-            <p class="text-[9px] text-slate-500">${t.date || '-'} · ${t.txType==='IN'?(t.supplier||'No supplier'):(t.issuedToName||'-')}</p>
-          </div>
-        </div>
-        <p class="text-sm font-black ${t.txType==='IN'?'text-green-400':'text-red-400'}">${t.txType==='IN'?'+':'-'}${t.qty}</p>
-      </div>`).join('');
-  lucide.createIcons();
-}
-
-// ── MATERIALS ────────────────────────────────────────────
-const CAT_COLORS = {
-  PPE: 'text-orange-400 bg-orange-900/30', Safety: 'text-red-400 bg-red-900/30',
-  Civil: 'text-amber-400 bg-amber-900/30', Electrical: 'text-yellow-400 bg-yellow-900/30',
-  Tools: 'text-blue-400 bg-blue-900/30', Other: 'text-slate-400 bg-slate-800'
-};
-
-function renderMaterialsList() {
-  const stock    = computeStock();
-  const filtered = matCurrentFilter === 'all' ? stock : stock.filter(m => m.category === matCurrentFilter);
-  document.querySelectorAll('.mat-filter-btn').forEach(b => {
-    const id = b.id.replace('mat-filter-', '');
-    const active = id === matCurrentFilter || (matCurrentFilter === 'all' && id === 'all');
-    b.className = `mat-filter-btn text-[10px] font-bold uppercase px-2.5 py-1 rounded-full ${active ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'}`;
-  });
-  const el = document.getElementById('materials-list');
-  el.innerHTML = filtered.length === 0
-    ? '<p class="text-xs text-slate-500 italic text-center py-8">No materials in this category.</p>'
-    : filtered.map(m => `
-      <div class="flex items-center justify-between bg-slate-900 border border-construction-border rounded-xl px-3 py-2.5 gap-2">
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <p class="text-sm font-semibold text-slate-100">${m.name}</p>
-            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full ${CAT_COLORS[m.category]||CAT_COLORS['Other']}">${m.category}</span>
-            ${SAFETY_CATEGORIES.includes(m.category) ? '<span class="text-[9px] font-bold text-blue-400 bg-blue-950/50 px-1.5 py-0.5 rounded">↔ CTO</span>' : ''}
-          </div>
-          <p class="text-[10px] text-slate-500 mt-0.5">Unit: ${m.unit} · Min Stock: ${m.minStock}</p>
-        </div>
-        <div class="text-right flex items-center gap-3 shrink-0">
-          <div>
-            <p class="text-sm font-black ${m.lowStock ? 'text-red-400' : 'text-green-400'}">${m.stock}</p>
-            <p class="text-[9px] text-slate-500">${m.unit}</p>
-          </div>
-          <button onclick="openMaterialModal('${m.id}')" class="text-slate-500 hover:text-blue-400 transition-all p-1">
-            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-          </button>
-          <button onclick="deleteMaterial('${m.id}')" class="text-slate-500 hover:text-red-400 transition-all p-1">
-            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-          </button>
-        </div>
-      </div>`).join('');
-  lucide.createIcons();
-}
-
-function filterMaterials(cat) { matCurrentFilter = cat; renderMaterialsList(); }
-
-function openMaterialModal(editId = null) {
-  matModalEditId = editId;
-  document.getElementById('material-modal-title').textContent = editId ? 'Edit Material' : 'Add Material';
-  if (editId) {
-    const m = dbState.materials.find(x => x.id === editId);
-    if (m) {
-      document.getElementById('mat-name').value      = m.name;
-      document.getElementById('mat-category').value  = m.category;
-      document.getElementById('mat-unit').value      = m.unit;
-      document.getElementById('mat-min-stock').value = m.minStock;
-    }
-  } else {
-    document.getElementById('mat-name').value      = '';
-    document.getElementById('mat-category').value  = 'PPE';
-    document.getElementById('mat-unit').value      = '';
-    document.getElementById('mat-min-stock').value = '0';
-  }
-  document.getElementById('material-modal').classList.remove('hidden');
-}
-
-function closeMaterialModal() {
-  document.getElementById('material-modal').classList.add('hidden');
-  matModalEditId = null;
-}
-
-function saveMaterial() {
-  const name     = document.getElementById('mat-name').value.trim();
-  const category = document.getElementById('mat-category').value;
-  const unit     = document.getElementById('mat-unit').value.trim();
-  const minStock = Number(document.getElementById('mat-min-stock').value) || 0;
-  if (!name || !unit) { showToast('Enter name and unit.', 'error'); return; }
-  const mats = [...dbState.materials];
-  if (matModalEditId) {
-    const idx = mats.findIndex(m => m.id === matModalEditId);
-    if (idx >= 0) mats[idx] = { ...mats[idx], name, category, unit, minStock };
-  } else {
-    mats.push({ id: 'm-' + Date.now(), name, category, unit, minStock });
-  }
-  dbState.materials = mats;
-  pushToFirebase({ materials: mats });
-  closeMaterialModal();
-  renderMaterialsList();
-  showToast(matModalEditId ? 'Material updated!' : 'Material added!', 'success');
-}
-
-function deleteMaterial(id) {
-  if (!confirm('Delete this material? All its inward/outward records will be orphaned.')) return;
-  const mats = dbState.materials.filter(m => m.id !== id);
-  dbState.materials = mats;
-  pushToFirebase({ materials: mats });
-  renderMaterialsList();
-  showToast('Material deleted.', 'success');
-}
-
-// ── DROPDOWNS ────────────────────────────────────────────
-function populateMaterialDropdowns() {
-  const opts = '<option value="">Select material…</option>' +
-    dbState.materials.map(m => `<option value="${m.id}">${m.name} (${m.category})</option>`).join('');
-  ['inward-material','outward-material'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.innerHTML = opts;
-  });
-  const today = new Date().toISOString().split('T')[0];
-  ['inward-date','outward-date'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el && !el.value) el.value = today;
-  });
-}
-
-function showCurrentStock() {
-  const matId = document.getElementById('outward-material').value;
-  const hint  = document.getElementById('current-stock-hint');
-  if (!matId) { hint.classList.add('hidden'); return; }
-  const stock = computeStock().find(s => s.id === matId);
-  if (stock) {
-    hint.textContent = `Available stock: ${stock.stock} ${stock.unit}`;
-    hint.classList.remove('hidden');
-  }
-}
-
-// ── INWARD ───────────────────────────────────────────────
-function submitInward(e) {
-  e.preventDefault();
-  const matId = document.getElementById('inward-material').value;
-  const mat   = dbState.materials.find(m => m.id === matId);
-  if (!mat) { showToast('Select a material.', 'error'); return; }
-  const qty = Number(document.getElementById('inward-qty').value);
-  if (qty <= 0) { showToast('Enter valid quantity.', 'error'); return; }
-  const entry = {
-    id: 'in-' + Date.now(),
-    date: document.getElementById('inward-date').value,
-    materialId: matId, materialName: mat.name, materialCategory: mat.category, unit: mat.unit,
-    qty,
-    supplier: document.getElementById('inward-supplier').value.trim(),
-    grn: document.getElementById('inward-grn').value.trim(),
-    bill: document.getElementById('inward-bill').value.trim(),
-    remarks: document.getElementById('inward-remarks').value.trim(),
-    addedBy: currentUser.fullname, addedAt: new Date().toISOString(),
-  };
-  const updated = [...dbState.inward, entry];
-  dbState.inward = updated;
-  pushToFirebase({ inward: updated });
-  document.getElementById('inward-form').reset();
-  populateMaterialDropdowns();
-  renderInwardHistory();
-  showToast('Inward entry saved!', 'success');
-}
-
-function renderInwardHistory() {
-  const q = (document.getElementById('inward-search')?.value || '').toLowerCase();
-  const list = [...dbState.inward]
-    .filter(e => !q || (e.materialName||'').toLowerCase().includes(q) || (e.supplier||'').toLowerCase().includes(q))
-    .sort((a,b) => b.id.localeCompare(a.id));
-  const el = document.getElementById('inward-history-list');
-  el.innerHTML = list.length === 0
-    ? '<p class="text-xs text-slate-500 italic text-center py-6">No inward entries.</p>'
-    : list.map(e => `
-      <div class="flex items-center gap-2 bg-slate-900 border border-construction-border rounded-xl px-3 py-2.5">
-        <span class="text-[9px] font-black bg-green-900/50 text-green-400 px-1.5 py-0.5 rounded shrink-0">IN</span>
-        <div class="flex-1 min-w-0">
-          <p class="text-xs font-semibold text-slate-200 truncate">${e.materialName}</p>
-          <p class="text-[9px] text-slate-500">${e.date} · ${e.supplier||'No supplier'} · GRN: ${e.grn||'—'}</p>
-        </div>
-        <p class="text-sm font-black text-green-400 shrink-0">+${e.qty} <span class="text-[9px] font-normal text-slate-500">${e.unit}</span></p>
-        <button onclick="deleteInward('${e.id}')" class="text-slate-600 hover:text-red-400 transition-all shrink-0">
-          <i data-lucide="x" class="w-3.5 h-3.5"></i>
-        </button>
-      </div>`).join('');
-  lucide.createIcons();
-}
-
-function deleteInward(id) {
-  if (!confirm('Delete this inward entry?')) return;
-  const updated = dbState.inward.filter(e => e.id !== id);
-  dbState.inward = updated;
-  pushToFirebase({ inward: updated });
-  renderInwardHistory();
-  showToast('Entry deleted.', 'success');
-}
-
-// ── OUTWARD ──────────────────────────────────────────────
-function toggleOutwardType() {
-  const type = document.getElementById('outward-issue-type').value;
-  document.getElementById('outward-contractor-fields').classList.toggle('hidden', type !== 'Contractor');
-  document.getElementById('outward-labour-fields').classList.toggle('hidden', type !== 'Labour');
-}
-
-function submitOutward(e) {
-  e.preventDefault();
-  const matId = document.getElementById('outward-material').value;
-  const mat   = dbState.materials.find(m => m.id === matId);
-  if (!mat) { showToast('Select a material.', 'error'); return; }
-  const qty = Number(document.getElementById('outward-qty').value);
-  if (qty <= 0) { showToast('Enter valid quantity.', 'error'); return; }
-  const stockItem = computeStock().find(s => s.id === matId);
-  if (stockItem && qty > stockItem.stock) {
-    showToast(`Insufficient stock! Available: ${stockItem.stock} ${mat.unit}`, 'error'); return;
-  }
-  const issueType     = document.getElementById('outward-issue-type').value;
-  const issuedToName  = issueType === 'Contractor'
-    ? document.getElementById('outward-contractor').value.trim()
-    : document.getElementById('outward-labour-name').value.trim();
-  if (!issuedToName) { showToast(`Enter ${issueType === 'Contractor' ? 'contractor' : 'labour'} name.`, 'error'); return; }
-  const entry = {
-    id: 'out-' + Date.now(),
-    date: document.getElementById('outward-date').value,
-    materialId: matId, materialName: mat.name, materialCategory: mat.category, unit: mat.unit,
-    qty, issuedToType: issueType, issuedToName,
-    labourId: issueType === 'Labour' ? document.getElementById('outward-labour-id').value.trim() : '',
-    purpose: document.getElementById('outward-purpose').value.trim(),
-    issuedBy: currentUser.fullname, issuedAt: new Date().toISOString(),
-  };
-  const updated = [...dbState.outward, entry];
-  dbState.outward = updated;
-  pushToFirebase({ outward: updated });
-  document.getElementById('outward-form').reset();
-  toggleOutwardType();
-  document.getElementById('current-stock-hint').classList.add('hidden');
-  populateMaterialDropdowns();
-  renderOutwardHistory();
-  showToast('Issue entry saved!', 'success');
-}
-
-function renderOutwardHistory() {
-  const q = (document.getElementById('outward-search')?.value || '').toLowerCase();
-  const list = [...dbState.outward]
-    .filter(e => !q || (e.materialName||'').toLowerCase().includes(q) || (e.issuedToName||'').toLowerCase().includes(q))
-    .sort((a,b) => b.id.localeCompare(a.id));
-  const el = document.getElementById('outward-history-list');
-  el.innerHTML = list.length === 0
-    ? '<p class="text-xs text-slate-500 italic text-center py-6">No issue entries.</p>'
-    : list.map(e => `
-      <div class="flex items-center gap-2 bg-slate-900 border border-construction-border rounded-xl px-3 py-2.5">
-        <span class="text-[9px] font-black bg-red-900/50 text-red-400 px-1.5 py-0.5 rounded shrink-0">OUT</span>
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <p class="text-xs font-semibold text-slate-200">${e.materialName}</p>
-            <span class="text-[9px] font-bold uppercase ${e.issuedToType==='Contractor'?'text-amber-400':'text-blue-400'}">${e.issuedToType}</span>
-          </div>
-          <p class="text-[9px] text-slate-500">${e.date} → ${e.issuedToName||'—'} ${e.purpose?'· '+e.purpose:''}</p>
-        </div>
-        <p class="text-sm font-black text-red-400 shrink-0">-${e.qty} <span class="text-[9px] font-normal text-slate-500">${e.unit}</span></p>
-        <button onclick="deleteOutward('${e.id}')" class="text-slate-600 hover:text-red-400 transition-all shrink-0">
-          <i data-lucide="x" class="w-3.5 h-3.5"></i>
-        </button>
-      </div>`).join('');
-  lucide.createIcons();
-}
-
-function deleteOutward(id) {
-  if (!confirm('Delete this issue entry?')) return;
-  const updated = dbState.outward.filter(e => e.id !== id);
-  dbState.outward = updated;
-  pushToFirebase({ outward: updated });
-  renderOutwardHistory();
-  showToast('Entry deleted.', 'success');
-}
-
-// ── STOCK & LEDGER ───────────────────────────────────────
-function renderStockLedger() {
-  const catF    = document.getElementById('ledger-category-filter')?.value || 'all';
-  const stock   = computeStock();
-  const filtered= catF === 'all' ? stock : stock.filter(m => m.category === catF);
-  const tbody   = document.getElementById('stock-table-body');
-  tbody.innerHTML = filtered.length === 0
-    ? '<tr><td colspan="6" class="p-4 text-center text-xs text-slate-500">No materials.</td></tr>'
-    : filtered.map(m => `
-      <tr class="hover:bg-slate-800/40 ${m.lowStock ? 'bg-red-950/10' : ''}">
-        <td class="px-3 py-2 text-xs text-slate-200">${m.name}</td>
-        <td class="px-3 py-2 text-[9px] text-slate-400 uppercase">${m.category}</td>
-        <td class="px-3 py-2 text-xs text-green-400 text-right font-semibold">${m.totalIn}</td>
-        <td class="px-3 py-2 text-xs text-red-400 text-right font-semibold">${m.totalOut}</td>
-        <td class="px-3 py-2 text-sm text-right font-black ${m.lowStock ? 'text-red-400' : 'text-blue-400'}">${m.stock}</td>
-        <td class="px-3 py-2 text-[9px] text-slate-500">${m.unit}</td>
-      </tr>`).join('');
-}
-
-function populateLedgerDropdown() {
-  const sel = document.getElementById('ledger-material-select');
-  if (!sel) return;
-  sel.innerHTML = '<option value="">Select material to view ledger…</option>' +
-    dbState.materials.map(m => `<option value="${m.id}">${m.name} (${m.category})</option>`).join('');
-}
-
-function renderMaterialLedger() {
-  const matId = document.getElementById('ledger-material-select')?.value;
-  const el    = document.getElementById('material-ledger-entries');
-  if (!matId) { el.innerHTML = ''; return; }
-  const mat  = dbState.materials.find(m => m.id === matId);
-  const ins  = dbState.inward .filter(e => e.materialId === matId).map(e => ({ ...e, type: 'IN'  }));
-  const outs = dbState.outward.filter(e => e.materialId === matId).map(e => ({ ...e, type: 'OUT' }));
-  const all  = [...ins, ...outs].sort((a,b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-  if (!all.length) {
-    el.innerHTML = '<p class="text-xs text-slate-500 italic text-center py-4">No transactions for this material.</p>';
-    return;
-  }
-  let running = 0;
-  el.innerHTML = `
-    <p class="text-xs font-bold text-slate-300 mb-1">${mat?.name} — Ledger</p>
-    <div class="overflow-x-auto rounded-xl border border-construction-border">
-      <table class="w-full text-xs">
-        <thead>
-          <tr class="bg-slate-800 text-left">
-            <th class="px-3 py-2 text-[10px] font-bold text-slate-400 uppercase">Date</th>
-            <th class="px-3 py-2 text-[10px] font-bold text-slate-400 uppercase">Type</th>
-            <th class="px-3 py-2 text-[10px] font-bold text-slate-400 uppercase">Particulars</th>
-            <th class="px-3 py-2 text-[10px] font-bold text-green-400 uppercase text-right">In</th>
-            <th class="px-3 py-2 text-[10px] font-bold text-red-400 uppercase text-right">Out</th>
-            <th class="px-3 py-2 text-[10px] font-bold text-blue-400 uppercase text-right">Bal.</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-800/60">
-          ${all.map(e => {
-            const qty = Number(e.qty);
-            if (e.type === 'IN') running += qty;
-            else running = Math.max(0, running - qty);
-            const particulars = e.type === 'IN'
-              ? (e.supplier || 'Received') + (e.grn ? ` · ${e.grn}` : '')
-              : (e.issuedToName || '—') + ` (${e.issuedToType})` + (e.purpose ? ` · ${e.purpose}` : '');
-            return `
-              <tr>
-                <td class="px-3 py-1.5 text-slate-400 whitespace-nowrap">${e.date}</td>
-                <td class="px-3 py-1.5">
-                  <span class="text-[9px] font-black px-1 py-0.5 rounded ${e.type==='IN'?'bg-green-900/50 text-green-400':'bg-red-900/50 text-red-400'}">${e.type}</span>
-                </td>
-                <td class="px-3 py-1.5 text-slate-300 max-w-[180px] truncate">${particulars}</td>
-                <td class="px-3 py-1.5 text-green-400 text-right font-semibold">${e.type==='IN' ? qty : ''}</td>
-                <td class="px-3 py-1.5 text-red-400 text-right font-semibold">${e.type==='OUT' ? qty : ''}</td>
-                <td class="px-3 py-1.5 text-blue-400 text-right font-black">${running}</td>
-              </tr>`;
-          }).join('')}
-        </tbody>
-      </table>
+    ${weekChart()}
+    ${low.length ? `<div><h3 class="text-xs font-black uppercase text-red-400 tracking-widest mb-2 flex items-center gap-1.5"><i data-lucide="alert-octagon" class="w-3.5 h-3.5"></i> Low stock alerts</h3><div class="space-y-1.5">` +
+      low.map(x => `<div class="flex items-center justify-between bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2.5">
+        <div class="flex items-center gap-2.5 min-w-0"><div class="w-8 h-8 rounded-lg bg-red-500/15 flex items-center justify-center shrink-0"><i data-lucide="${catStyle(x.m.category).icon}" class="w-4 h-4 text-red-400"></i></div>
+        <div class="min-w-0"><p class="text-xs font-bold text-slate-100 truncate">${esc(x.m.name)}</p><p class="text-[9px] text-red-300 uppercase font-bold">${esc(x.m.category)}</p></div></div>
+        <div class="text-right shrink-0"><p class="text-sm font-black text-red-400">${fmtQty(x.usable)} <span class="text-[9px] font-normal">${esc(x.m.unit)}</span></p><p class="text-[9px] text-slate-500">Min ${fmtQty(x.m.minStock)}</p></div></div>`).join('') + `</div></div>` : ''}
+    <div class="grid lg:grid-cols-2 gap-5">
+      <div><h3 class="text-xs font-black uppercase text-slate-300 tracking-widest mb-2 flex items-center gap-1.5"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-red-400"></i> PPE &amp; Safety stock <span class="chip text-blue-300 bg-blue-500/15 ml-1">→ CTO Connect</span></h3><div class="space-y-2">${safetyHtml}</div></div>
+      <div class="space-y-5">
+        <div><h3 class="text-xs font-black uppercase text-slate-300 tracking-widest mb-2 flex items-center gap-1.5"><i data-lucide="users" class="w-3.5 h-3.5 text-purple-400"></i> Top contractors holding material</h3><div class="space-y-2">${topHtml}</div></div>
+        <div><h3 class="text-xs font-black uppercase text-slate-300 tracking-widest mb-2 flex items-center gap-1.5"><i data-lucide="activity" class="w-3.5 h-3.5 text-orange-400"></i> Recent activity</h3>
+          <div class="space-y-1.5">${recent.length ? recent.map(e => txRow(e, e._t)).join('') : emptyBox('inbox', 'No transactions yet.')}</div></div>
+      </div>
     </div>`;
+  icons();
+}
+function openContractorFromDash(key) { ctrFilter = 'holding'; ctrOpen[key] = true; switchTab('contractors'); }
+
+// ───────────────────────── MATERIALS ─────────────────────────
+let matFilter = 'all';
+function setMatFilter(v) { matFilter = v; renderMaterials(); }
+function renderMaterials() {
+  const c = computeAll(dbState);
+  const q = ($('mat-search').value || '').toLowerCase();
+  const cnt = k => k === 'all' ? dbState.materials.length : dbState.materials.filter(m => m.category === k).length;
+  $('mat-chips').innerHTML = pillRow([{ v: 'all', l: `All (${cnt('all')})` }, ...CATS.map(k => ({ v: k, l: `${k} (${cnt(k)})` }))], matFilter, 'setMatFilter');
+  const list = dbState.materials.filter(m => (matFilter === 'all' || m.category === matFilter) && matchQ(q, m.name, m.category));
+  $('mat-list').innerHTML = list.length ? list.map(m => {
+    const x = c.items[m.id], st = catStyle(m.category);
+    return `<div class="card p-3 flex items-center gap-3 fade-in">
+      <div class="w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 ${st.box}"><i data-lucide="${st.icon}" class="w-5 h-5"></i></div>
+      <div class="min-w-0 flex-1"><p class="text-sm font-bold text-slate-100 truncate">${esc(m.name)}</p>
+        <div class="flex items-center gap-1 flex-wrap mt-1">${catChip(m.category)}
+          ${SAFETY_CATEGORIES.includes(m.category) ? '<span class="chip text-blue-300 bg-blue-500/15">↔ CTO</span>' : ''}
+          <span class="chip ${isReturnable(m) ? 'text-purple-300 bg-purple-500/15' : 'text-slate-400 bg-slate-500/15'}">${isReturnable(m) ? 'Returnable' : 'Consumable'}</span></div>
+        <p class="text-[10px] text-slate-500 mt-1">Unit: ${esc(m.unit)} · Min: ${fmtQty(m.minStock)}</p></div>
+      <div class="text-right shrink-0"><p class="text-lg font-black ${x.low ? 'text-red-400' : 'text-emerald-400'} leading-none">${fmtQty(x.usable)}</p><p class="text-[9px] text-slate-500 mt-0.5">${esc(m.unit)} in store</p></div>
+      <div class="flex flex-col gap-0.5">${iconBtn('pencil', `openMaterial('${m.id}')`, 'hover:text-blue-400')}${iconBtn('trash-2', `deleteMaterial('${m.id}')`)}</div></div>`;
+  }).join('') : `<div class="md:col-span-2">${emptyBox('package', 'No materials found.')}</div>`;
+  icons();
 }
 
-// ── REPORTS ──────────────────────────────────────────────
-function renderReports() {
-  const month = document.getElementById('report-month')?.value || '';
-  const year  = document.getElementById('report-year')?.value  || '';
-  const type  = document.getElementById('report-type')?.value  || 'contractor';
-  let items   = [...dbState.outward];
-  if (month) items = items.filter(e => e.date && e.date.split('-')[1] === month);
-  if (year)  items = items.filter(e => e.date && e.date.split('-')[0] === year);
-  items = items.filter(e => e.issuedToType === (type === 'contractor' ? 'Contractor' : 'Labour'));
-  const groups = {};
-  items.forEach(e => {
-    const key = e.issuedToName || 'Unknown';
-    if (!groups[key]) groups[key] = [];
-    groups[key].push(e);
+// ───────────────────────── INWARD ─────────────────────────
+function renderInward() {
+  const q = ($('inward-search').value || '').toLowerCase();
+  const mon = today().slice(0, 7);
+  const m = dbState.inward.filter(e => (e.date || '').startsWith(mon));
+  $('inward-summary').innerHTML =
+    miniStat('calendar', 'green', 'This month', m.length, 'entries') +
+    miniStat('package', 'blue', 'Materials', new Set(m.map(e => e.materialId)).size, 'received this month') +
+    miniStat('layers', 'orange', 'All time', dbState.inward.length, 'total entries');
+  const list = [...dbState.inward].filter(e => matchQ(q, e.materialName, e.supplier, e.grn, e.bill, e.materialCategory)).sort(byNewest);
+  $('inward-list').innerHTML = list.length ? list.map(e => `
+    <div class="card p-3 flex items-center gap-3 fade-in">
+      <div class="w-10 h-10 rounded-xl bg-emerald-500/15 flex items-center justify-center shrink-0"><i data-lucide="arrow-down-to-line" class="w-5 h-5 text-emerald-400"></i></div>
+      <div class="min-w-0 flex-1"><p class="text-sm font-bold text-slate-100 truncate">${esc(e.materialName)}</p>
+        <div class="flex items-center gap-1 flex-wrap mt-1">${catChip(e.materialCategory)}${issueCondChip(e.condition)}
+          ${e.source === 'Site' ? '<span class="chip text-sky-300 bg-sky-500/15">From site</span>' : ''}</div>
+        <p class="text-[10px] text-slate-500 mt-1 truncate">${fmtDate(e.date)} · ${esc(e.supplier || 'No supplier')}${e.grn ? ' · GRN ' + esc(e.grn) : ''}${e.bill ? ' · Bill ' + esc(e.bill) : ''}</p>
+        ${e.remarks ? `<p class="text-[10px] text-slate-600 truncate">${esc(e.remarks)}</p>` : ''}</div>
+      <div class="text-right shrink-0"><p class="text-lg font-black text-emerald-400 leading-none">+${fmtQty(e.qty)}</p><p class="text-[9px] text-slate-500 mt-0.5">${esc(e.unit)}</p></div>
+      ${iconBtn('trash-2', `deleteEntry('inward','${e.id}')`)}</div>`).join('') : emptyBox('inbox', 'No inward entries yet. Tap “New Inward”.');
+  icons();
+}
+
+// ───────────────────────── OUTWARD ─────────────────────────
+let outFilter = 'all';
+function setOutFilter(v) { outFilter = v; renderOutward(); }
+function outIcon(t) { return t === 'Site' ? 'truck' : t === 'Labour' ? 'user' : 'building-2'; }
+function renderOutward() {
+  const q = ($('outward-search').value || '').toLowerCase();
+  const mon = today().slice(0, 7);
+  const m = dbState.outward.filter(e => (e.date || '').startsWith(mon));
+  const n = t => m.filter(e => e.issuedToType === t).length;
+  $('outward-summary').innerHTML =
+    miniStat('building-2', 'amber', 'Contractor', n('Contractor'), 'this month') +
+    miniStat('user', 'blue', 'Labour', n('Labour'), 'this month') +
+    miniStat('truck', 'purple', 'Other site', n('Site'), 'this month');
+  const all = dbState.outward;
+  const cnt = t => t === 'all' ? all.length : all.filter(e => e.issuedToType === t).length;
+  $('outward-chips').innerHTML = pillRow([
+    { v: 'all', l: `All (${cnt('all')})` }, { v: 'Contractor', l: `Contractor (${cnt('Contractor')})` },
+    { v: 'Labour', l: `Labour (${cnt('Labour')})` }, { v: 'Site', l: `Other site (${cnt('Site')})` }], outFilter, 'setOutFilter');
+  const list = all.filter(e => (outFilter === 'all' || e.issuedToType === outFilter) &&
+    matchQ(q, e.materialName, e.issuedToName, e.contractorName, e.toSite, e.labourId, e.purpose, e.challanNo)).sort(byNewest);
+  $('outward-list').innerHTML = list.length ? list.map(e => {
+    const t = e.issuedToType || 'Contractor';
+    const tone = t === 'Site' ? 'bg-purple-500/15 text-purple-400' : t === 'Labour' ? 'bg-blue-500/15 text-blue-400' : 'bg-red-500/15 text-red-400';
+    const to = t === 'Site' ? `Site: ${esc(e.toSite || e.issuedToName)}` : esc(e.issuedToName);
+    const sub = t === 'Labour' ? `${e.contractorName ? 'Contractor: ' + esc(e.contractorName) : ''}${e.labourId ? ' · Badge ' + esc(e.labourId) : ''}`
+      : t === 'Site' ? `${e.vehicleNo ? 'Vehicle ' + esc(e.vehicleNo) : ''}${e.challanNo ? ' · Challan ' + esc(e.challanNo) : ''}` : '';
+    return `<div class="card p-3 flex items-center gap-3 fade-in">
+      <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${tone}"><i data-lucide="${outIcon(t)}" class="w-5 h-5"></i></div>
+      <div class="min-w-0 flex-1"><p class="text-sm font-bold text-slate-100 truncate">${esc(e.materialName)}</p>
+        <p class="text-[11px] text-slate-300 truncate">→ ${to}</p>
+        <div class="flex items-center gap-1 flex-wrap mt-1"><span class="chip ${tone}">${t === 'Site' ? 'Transfer' : t}</span>${catChip(e.materialCategory)}${t === 'Site' ? '' : issueCondChip(e.condition)}</div>
+        <p class="text-[10px] text-slate-500 mt-1 truncate">${fmtDate(e.date)}${sub ? ' · ' + sub : ''}${e.purpose ? ' · ' + esc(e.purpose) : ''}</p></div>
+      <div class="text-right shrink-0"><p class="text-lg font-black text-red-400 leading-none">−${fmtQty(e.qty)}</p><p class="text-[9px] text-slate-500 mt-0.5">${esc(e.unit)}</p></div>
+      ${iconBtn('trash-2', `deleteEntry('outward','${e.id}')`)}</div>`;
+  }).join('') : emptyBox('inbox', 'No outward entries yet. Tap “New Issue”.');
+  icons();
+}
+
+// ───────────────────────── RETURNS ─────────────────────────
+let retFilter = 'all';
+function setRetFilter(v) { retFilter = v; renderReturns(); }
+function condTotals(list) {
+  const t = {}; RET_CONDS.forEach(c => t[c.id] = 0);
+  list.forEach(e => { if (t[e.condition] !== undefined) t[e.condition] = r2(t[e.condition] + num(e.qty)); });
+  return t;
+}
+function returnsChart(list) {
+  const dates = [...new Set(list.map(e => e.date))].sort().slice(-10).reverse();
+  if (!dates.length) return '';
+  const rows = dates.map(d => {
+    const t = condTotals(list.filter(e => e.date === d));
+    const tot = RET_CONDS.reduce((s, c) => s + t[c.id], 0);
+    return { d, t, tot };
   });
-  const el = document.getElementById('report-output');
-  if (!Object.keys(groups).length) {
-    el.innerHTML = '<p class="text-xs text-slate-500 italic text-center py-6">No data for selected filters.</p>';
-    return;
-  }
-  el.innerHTML = Object.entries(groups).map(([name, entries]) => `
-    <div class="bg-slate-900 border border-construction-border rounded-xl p-3">
-      <div class="flex items-center justify-between mb-2">
-        <p class="text-xs font-bold text-slate-200">${name}</p>
-        <span class="text-[9px] text-slate-400">${entries.length} issue(s)</span>
+  const max = Math.max(...rows.map(r => r.tot), 1);
+  return `<div class="card p-4"><div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+    <h3 class="text-xs font-black uppercase text-slate-300 tracking-widest flex items-center gap-1.5"><i data-lucide="bar-chart-horizontal" class="w-3.5 h-3.5 text-amber-400"></i> Returns by date</h3>
+    <div class="flex gap-2.5 text-[9px] font-bold uppercase text-slate-500 flex-wrap">${RET_CONDS.map(c => `<span class="flex items-center gap-1"><i class="w-2 h-2 rounded-sm inline-block" style="background:${c.bar}"></i>${c.short}</span>`).join('')}</div></div>
+    <div class="space-y-2">` + rows.map(r => `<div class="flex items-center gap-2">
+      <span class="text-[10px] text-slate-400 font-semibold w-14 shrink-0">${fmtDate(r.d).slice(0, 6)}</span>
+      <div class="flex-1 h-5 bg-[#0f1626] rounded-md overflow-hidden flex" style="width:100%"><div class="flex h-full" style="width:${r.tot / max * 100}%">` +
+        RET_CONDS.map(c => r.t[c.id] ? `<div title="${c.short}: ${r.t[c.id]}" style="width:${r.t[c.id] / r.tot * 100}%;background:${c.bar}"></div>` : '').join('') +
+      `</div></div><span class="text-[11px] font-black text-slate-200 w-10 text-right shrink-0">${fmtQty(r.tot)}</span></div>`).join('') + `</div></div>`;
+}
+function renderReturns() {
+  const all = dbState.returns;
+  const t = condTotals(all);
+  $('returns-summary').innerHTML = RET_CONDS.map(c => {
+    const tone = { Good: 'green', Damaged: 'amber', NotUsable: 'orange', Condemned: 'red' }[c.id];
+    return statCard(c.icon, tone, c.short, fmtQty(t[c.id]), c.id === 'Good' ? 'back in store stock' : c.id === 'Condemned' ? 'written off' : 'not in usable stock');
+  }).join('');
+  $('returns-chart').innerHTML = returnsChart(all);
+  $('returns-chips').innerHTML = pillRow([{ v: 'all', l: `All (${all.length})` },
+    ...RET_CONDS.map(c => ({ v: c.id, l: `${c.short} (${all.filter(e => e.condition === c.id).length})` }))], retFilter, 'setRetFilter');
+  const q = ($('returns-search').value || '').toLowerCase();
+  const list = all.filter(e => (retFilter === 'all' || e.condition === retFilter) && matchQ(q, e.materialName, e.contractorName, e.returnedBy, e.remarks)).sort(byNewest);
+  if (!list.length) { $('returns-list').innerHTML = emptyBox('undo-2', 'No returns recorded yet. Tap “Record Return”.'); icons(); return; }
+  const dates = [...new Set(list.map(e => e.date))];
+  $('returns-list').innerHTML = dates.map(d => {
+    const day = list.filter(e => e.date === d), dt = condTotals(day);
+    return `<div><div class="flex items-center justify-between flex-wrap gap-1.5 mb-1.5 px-0.5"><p class="text-[11px] font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5 whitespace-nowrap"><i data-lucide="calendar" class="w-3 h-3 text-amber-400"></i> ${fmtDate(d)}</p>
+      <div class="flex gap-1 flex-wrap">${RET_CONDS.filter(c => dt[c.id]).map(c => `<span class="chip ${c.chip}">${c.short} ${fmtQty(dt[c.id])}</span>`).join('')}</div></div>
+      <div class="space-y-1.5">` + day.map(e => `<div class="card p-3 flex items-center gap-3 fade-in">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/15 flex items-center justify-center shrink-0"><i data-lucide="undo-2" class="w-5 h-5 text-amber-400"></i></div>
+        <div class="min-w-0 flex-1"><p class="text-sm font-bold text-slate-100 truncate">${esc(e.materialName)}</p>
+          <p class="text-[11px] text-slate-300 truncate">← ${esc(e.contractorName)}${e.returnedBy ? ' (' + esc(e.returnedBy) + ')' : ''}</p>
+          <div class="flex items-center gap-1 flex-wrap mt-1">${condChip(e.condition)}${catChip(e.materialCategory)}</div>
+          ${e.remarks ? `<p class="text-[10px] text-slate-500 mt-1 truncate">${esc(e.remarks)}</p>` : ''}</div>
+        <div class="text-right shrink-0"><p class="text-lg font-black text-amber-400 leading-none">${fmtQty(e.qty)}</p><p class="text-[9px] text-slate-500 mt-0.5">${esc(e.unit)}</p></div>
+        ${iconBtn('trash-2', `deleteEntry('returns','${e.id}')`)}</div>`).join('') + `</div></div>`;
+  }).join('');
+  icons();
+}
+
+// ───────────────────────── CONTRACTORS ─────────────────────────
+let ctrFilter = 'holding';
+const ctrOpen = {};
+function setCtrFilter(v) { ctrFilter = v; renderContractors(); }
+function toggleCtr(k) { ctrOpen[k] = !ctrOpen[k]; renderContractors(); }
+function renderContractors() {
+  const c = computeAll(dbState);
+  const all = Object.values(c.holdings);
+  const q = ($('ctr-search').value || '').toLowerCase();
+  const view = all.map(h => {
+    let its = Object.values(h.items);
+    if (ctrFilter === 'safety') its = its.filter(i => SAFETY_CATEGORIES.includes(i.category));
+    if (ctrFilter === 'holding') its = its.filter(i => i.inHand > 0.0001);
+    its = its.filter(i => !q || h.name.toLowerCase().includes(q) || i.name.toLowerCase().includes(q));
+    return { h, its };
+  }).filter(v => v.its.length).sort((a, b) => a.h.name.localeCompare(b.h.name));
+
+  const holding = all.filter(h => h.totalInHand > 0.0001);
+  $('ctr-summary').innerHTML =
+    miniStat('users', 'purple', 'Holding now', holding.length, `of ${all.length} contractors`) +
+    miniStat('package-open', 'amber', 'Item lines', holding.reduce((s, h) => s + h.lines, 0), 'in contractors’ hands') +
+    miniStat('undo-2', 'green', 'Returns', dbState.returns.length, 'recorded');
+  $('ctr-chips').innerHTML = pillRow([{ v: 'holding', l: 'Holding now' }, { v: 'safety', l: 'Safety / PPE only' }, { v: 'all', l: 'All history' }], ctrFilter, 'setCtrFilter');
+
+  if (!view.length) { $('ctr-list').innerHTML = emptyBox('users', ctrFilter === 'holding' ? 'No contractor is holding material right now.' : 'Nothing to show.'); icons(); return; }
+  $('ctr-list').innerHTML = view.map(({ h, its }) => {
+    const open = !!ctrOpen[h.key] || !!q;
+    const tIn = r2(its.reduce((s, i) => s + i.inHand, 0));
+    const rc = {}; RET_CONDS.forEach(cd => rc[cd.id] = r2(its.reduce((s, i) => s + i[cd.field], 0)));
+    const cleared = tIn <= 0.0001;
+    return `<div class="card overflow-hidden fade-in">
+      <button class="w-full p-3.5 flex items-center gap-3 text-left" onclick="toggleCtr(this.dataset.k)" data-k="${esc(h.key)}">
+        <div class="w-11 h-11 rounded-xl grad-purple border border-purple-500/30 flex items-center justify-center shrink-0 text-purple-300 font-black text-base">${esc(h.name.charAt(0).toUpperCase())}</div>
+        <div class="min-w-0 flex-1"><p class="text-sm font-bold text-slate-100 truncate">${esc(h.name)}</p>
+          <p class="text-[10px] text-slate-500 mt-0.5">${its.length} material${its.length > 1 ? 's' : ''} · Issued ${fmtQty(its.reduce((s, i) => s + i.issued, 0))} · Returned ${fmtQty(its.reduce((s, i) => s + i.returned, 0))}</p></div>
+        <div class="text-right shrink-0"><p class="text-xl font-black leading-none ${cleared ? 'text-emerald-400' : 'text-amber-400'}">${fmtQty(tIn)}</p><p class="text-[9px] ${cleared ? 'text-emerald-500' : 'text-slate-500'} mt-0.5">${cleared ? 'all returned' : 'in hand'}</p></div>
+        <i data-lucide="${open ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4 text-slate-500 shrink-0"></i></button>
+      ${open ? `<div class="border-t border-construction-border">
+        <div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Material</th><th class="r">Issued</th><th class="r">Returned</th><th class="r">In hand</th></tr></thead><tbody>` +
+        its.sort((a, b) => a.name.localeCompare(b.name)).map(i => {
+          const rets = RET_CONDS.filter(cd => i[cd.field]).map(cd => `<span class="chip ${cd.chip}">${cd.short} ${fmtQty(i[cd.field])}</span>`).join(' ');
+          return `<tr><td><p class="font-bold text-slate-100">${esc(i.name)} <span class="text-[9px] text-slate-500 font-normal">${esc(i.unit)}</span></p>
+            <div class="flex gap-1 flex-wrap mt-1">${catChip(i.category)}${i.condNew ? `<span class="chip text-sky-300 bg-sky-500/15">New ${fmtQty(i.condNew)}</span>` : ''}${i.condOld ? `<span class="chip text-slate-300 bg-slate-500/20">Old ${fmtQty(i.condOld)}</span>` : ''}</div>
+            ${rets ? `<div class="flex gap-1 flex-wrap mt-1"><span class="text-[9px] text-slate-500 self-center">Returned:</span>${rets}</div>` : ''}
+            <p class="text-[9px] text-slate-600 mt-1">Last issue ${fmtDate(i.lastIssue)}${i.lastReturn ? ' · Last return ' + fmtDate(i.lastReturn) : ''}</p></td>
+            <td class="r font-bold text-slate-300">${fmtQty(i.issued)}</td><td class="r font-bold text-emerald-400">${fmtQty(i.returned)}</td>
+            <td class="r font-black ${i.inHand > 0 ? 'text-amber-400' : 'text-slate-500'}">${fmtQty(i.inHand)}</td></tr>`;
+        }).join('') + `</tbody></table></div>
+        <div class="p-3 flex items-center justify-between gap-2 flex-wrap border-t border-construction-border">
+          <div class="flex gap-1 flex-wrap">${RET_CONDS.filter(cd => rc[cd.id]).map(cd => `<span class="chip ${cd.chip}">${cd.short} ${fmtQty(rc[cd.id])}</span>`).join('') || '<span class="text-[10px] text-slate-600">No returns yet</span>'}</div>
+          <div class="flex gap-2"><button class="btn btn-red btn-sm" data-k="${esc(h.name)}" onclick="openOutward(this.dataset.k)"><i data-lucide="plus" class="w-3 h-3"></i> Issue</button>
+          <button class="btn btn-amber btn-sm" data-k="${esc(h.name)}" onclick="openReturn(this.dataset.k)"><i data-lucide="undo-2" class="w-3 h-3"></i> Return</button></div></div></div>` : ''}</div>`;
+  }).join('');
+  icons();
+}
+
+// ───────────────────────── STOCK & LEDGER ─────────────────────────
+let stockFilter = 'all';
+function setStockFilter(v) { stockFilter = v; renderStock(); }
+function renderStock() {
+  const c = computeAll(dbState);
+  const q = ($('stock-search').value || '').toLowerCase();
+  const cnt = k => k === 'all' ? dbState.materials.length : dbState.materials.filter(m => m.category === k).length;
+  $('stock-chips').innerHTML = pillRow([{ v: 'all', l: `All (${cnt('all')})` }, ...CATS.map(k => ({ v: k, l: `${k} (${cnt(k)})` }))], stockFilter, 'setStockFilter');
+  const list = dbState.materials.filter(m => (stockFilter === 'all' || m.category === stockFilter) && matchQ(q, m.name));
+  const cell = (label, val, cls) => `<div class="text-center"><p class="text-[8px] font-bold uppercase tracking-wide text-slate-500">${label}</p><p class="text-sm font-black ${val > 0 ? cls : 'text-slate-600'}">${fmtQty(val)}</p></div>`;
+  $('stock-list').innerHTML = list.length ? list.map(m => {
+    const x = c.items[m.id], st = catStyle(m.category), min = num(m.minStock);
+    const pct = Math.min(100, x.usable / Math.max(min * 2, x.usable, 1) * 100);
+    const col = x.low ? '#ef4444' : '#22c55e';
+    return `<div class="card p-3.5 fade-in ${x.low ? '!border-red-500/50' : ''}">
+      <div class="flex items-center gap-3 mb-3"><div class="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${st.box}"><i data-lucide="${st.icon}" class="w-5 h-5"></i></div>
+        <div class="min-w-0 flex-1"><p class="text-sm font-bold text-slate-100 truncate">${esc(m.name)}</p>
+          <div class="flex gap-1 mt-1 flex-wrap">${catChip(m.category)}${x.low ? '<span class="chip text-red-200 bg-red-500/25">Low stock</span>' : ''}</div></div>
+        <div class="text-right shrink-0"><p class="text-[9px] text-slate-500 uppercase font-bold">Total</p><p class="text-lg font-black text-slate-100 leading-none">${fmtQty(x.total)}</p><p class="text-[9px] text-slate-500">${esc(m.unit)}</p></div></div>
+      <div class="grid grid-cols-5 gap-1 bg-[#0f1626] rounded-xl p-2">${cell('Store', x.usable, 'text-emerald-400')}${cell('Contr.', x.inHand, 'text-amber-400')}${cell('Damaged', x.damaged, 'text-yellow-400')}${cell('Not use', x.notUsable, 'text-orange-400')}${cell('Cond.', x.condemned, 'text-red-400')}</div>
+      <div class="bar-track mt-2.5"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div>
+      <p class="text-[9px] text-slate-500 mt-1.5">Received ${fmtQty(x.totalIn)} · Issued ${fmtQty(x.totalOut)}${x.outSite ? ' (site ' + fmtQty(x.outSite) + ')' : ''} · Returned good ${fmtQty(x.retGood)}${min > 0 ? ' · Min ' + fmtQty(min) : ''}</p></div>`;
+  }).join('') : `<div class="md:col-span-2">${emptyBox('boxes', 'No materials found.')}</div>`;
+  icons();
+}
+function fillLedgerSelect() {
+  const sel = $('ledger-material'), cur = sel.value;
+  sel.innerHTML = '<option value="">Select material to view its ledger…</option>' +
+    dbState.materials.map(m => `<option value="${m.id}">${esc(m.name)} (${esc(m.category)})</option>`).join('');
+  sel.value = dbState.materials.some(m => m.id === cur) ? cur : '';
+  renderLedger();
+}
+function renderLedger() {
+  const id = $('ledger-material').value, out = $('ledger-out');
+  if (!id) { out.innerHTML = '<p class="text-[11px] text-slate-500">Pick a material to see every receipt, issue and return with running store balance.</p>'; return; }
+  const m = dbState.materials.find(x => x.id === id);
+  const rows = [
+    ...dbState.inward.filter(e => e.materialId === id).map(e => ({ e, k: 'IN' })),
+    ...dbState.outward.filter(e => e.materialId === id).map(e => ({ e, k: 'OUT' })),
+    ...dbState.returns.filter(e => e.materialId === id).map(e => ({ e, k: 'RET' })),
+  ].sort((a, b) => sortKey(a.e).localeCompare(sortKey(b.e)));
+  if (!rows.length) { out.innerHTML = emptyBox('book-open', 'No transactions for this material.'); icons(); return; }
+  let bal = 0;
+  const body = rows.map(({ e, k }) => {
+    const q = num(e.qty); let inn = '', outt = '', label, party, cls;
+    if (k === 'IN') { bal += q; inn = fmtQty(q); label = 'Inward'; party = e.supplier || '—'; cls = 'text-emerald-400'; }
+    else if (k === 'OUT') { bal -= q; outt = fmtQty(q); label = e.issuedToType === 'Site' ? 'To site' : 'Issue'; party = e.issuedToType === 'Site' ? (e.toSite || e.issuedToName) : e.issuedToName; cls = 'text-red-400'; }
+    else { label = 'Return · ' + condOf(e.condition).short; party = e.contractorName; cls = 'text-amber-400';
+      if (e.condition === 'Good') { bal += q; inn = fmtQty(q); } else { outt = '<span class="text-slate-600">0</span>'; } }
+    return `<tr><td class="whitespace-nowrap text-slate-400">${fmtDate(e.date).slice(0, 6)}</td><td class="${cls} font-bold whitespace-nowrap">${label}</td>
+      <td class="text-slate-300 max-w-[110px] truncate">${esc(party)}</td><td class="r text-emerald-400">${inn}</td><td class="r text-red-400">${outt}</td><td class="r font-black text-slate-100">${fmtQty(bal)}</td></tr>`;
+  }).join('');
+  out.innerHTML = `<p class="text-[10px] text-slate-500 mb-2">${esc(m.name)} · ${esc(m.unit)} · damaged / not-usable / condemned returns do not add to store balance.</p>
+    <div class="overflow-x-auto rounded-xl border border-construction-border"><table class="tbl"><thead><tr><th>Date</th><th>Type</th><th>Party</th><th class="r">In</th><th class="r">Out</th><th class="r">Bal</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+</script>
+<script>
+// ════════════════════════════════════════════════════════════
+//  FORMS & ACTIONS
+// ════════════════════════════════════════════════════════════
+function materialOptions(filterFn, selected, withStock) {
+  const c = computeAll(dbState);
+  let html = '<option value="">Select material…</option>';
+  CATS.forEach(cat => {
+    const ms = dbState.materials.filter(m => m.category === cat && (!filterFn || filterFn(m, c.items[m.id])));
+    if (!ms.length) return;
+    html += `<optgroup label="${cat}">` + ms.map(m => {
+      const x = c.items[m.id];
+      return `<option value="${m.id}" ${m.id === selected ? 'selected' : ''}>${esc(m.name)}${withStock ? ` — ${fmtQty(x.usable)} ${esc(m.unit)} in store` : ''}</option>`;
+    }).join('') + '</optgroup>';
+  });
+  return html;
+}
+const field = (label, inner) => `<div><label class="lbl">${label}</label>${inner}</div>`;
+
+// ───────────── Material master ─────────────
+function openMaterial(id) {
+  const m = id ? dbState.materials.find(x => x.id === id) : null;
+  const ret = m ? isReturnable(m) : true;
+  openSheet(m ? 'Edit material' : 'Add material', `<div class="space-y-3">
+    ${field('Material name *', `<input id="mat-name" class="inp" placeholder="e.g. Safety Helmet" value="${esc(m ? m.name : '')}">`)}
+    <div class="grid grid-cols-2 gap-3">
+      ${field('Category', `<select id="mat-cat" class="inp" onchange="matCatChanged(${m ? 'true' : 'false'})">${CATS.map(k => `<option value="${k}" ${m && m.category === k ? 'selected' : ''}>${k}${SAFETY_CATEGORIES.includes(k) ? ' ↔ CTO' : ''}</option>`).join('')}</select>`)}
+      ${field('Unit *', `<input id="mat-unit" class="inp" placeholder="Nos / Pairs / Bags" value="${esc(m ? m.unit : '')}">`)}
+    </div>
+    ${field('Min stock alert (0 = no alert)', `<input id="mat-min" type="number" min="0" step="any" class="inp" value="${m ? num(m.minStock) : 0}">`)}
+    ${field('How is it issued?', seg('mat-ret', [{ v: 'yes', l: 'Returnable (track in hand)', i: 'undo-2' }, { v: 'no', l: 'Consumable', i: 'flame' }], ret ? 'yes' : 'no'))}
+    <p class="text-[10px] text-slate-500">Returnable items show in contractor-wise holding until returned. Consumables (cement, sand, gloves…) are treated as used on issue.</p>
+    <p class="text-[10px] text-blue-400">PPE &amp; Safety categories sync to CTO Connect automatically.</p>
+    <button onclick="saveMaterial('${m ? m.id : ''}')" class="btn btn-blue w-full">Save material</button></div>`);
+}
+function matCatChanged(isEdit) {
+  if (isEdit) return;
+  segPick('mat-ret', ['PPE', 'Safety', 'Tools', 'Electrical'].includes($('mat-cat').value) ? 'yes' : 'no');
+}
+function saveMaterial(id) {
+  const name = $('mat-name').value.trim().replace(/\s+/g, ' '), unit = $('mat-unit').value.trim();
+  if (!name || !unit) { showToast('Enter material name and unit.', 'error'); return; }
+  if (dbState.materials.some(m => m.id !== id && norm(m.name) === norm(name))) { showToast('A material with this name already exists.', 'error'); return; }
+  const rec = { name, category: $('mat-cat').value, unit, minStock: Math.max(0, num($('mat-min').value)), returnable: segVal('mat-ret') === 'yes' };
+  const mats = id ? dbState.materials.map(m => m.id === id ? { ...m, ...rec } : m) : [...dbState.materials, { id: 'm-' + Date.now(), ...rec }];
+  // Changing the returnable flag must not make existing data inconsistent
+  const bad = stockViolation({ ...dbState, materials: mats });
+  if (bad) { showToast('Cannot save: ' + bad, 'error'); return; }
+  commit({ materials: mats }, id ? 'Material updated.' : 'Material added.').then(closeSheet).catch(() => {});
+}
+function deleteMaterial(id) {
+  const used = dbState.inward.some(e => e.materialId === id) || dbState.outward.some(e => e.materialId === id) || dbState.returns.some(e => e.materialId === id);
+  if (used) { showToast('This material has transactions — it cannot be deleted.', 'error'); return; }
+  askConfirm('Delete this material?', () => commit({ materials: dbState.materials.filter(m => m.id !== id) }, 'Material deleted.').catch(() => {}));
+}
+
+// ───────────── Inward ─────────────
+function openInward() {
+  openSheet('New inward (GRN)', `<div class="space-y-3">
+    <div class="grid grid-cols-2 gap-3">
+      ${field('Date *', `<input id="in-date" type="date" class="inp" value="${today()}">`)}
+      ${field('Quantity *', `<input id="in-qty" type="number" min="0" step="any" inputmode="decimal" class="inp" placeholder="0">`)}
+    </div>
+    ${field('Material *', `<select id="in-mat" class="inp">${materialOptions()}</select>`)}
+    ${field('Received from', seg('in-src', [{ v: 'Supplier', l: 'Supplier', i: 'store' }, { v: 'Site', l: 'Other site', i: 'truck' }], 'Supplier', 'inSrcChanged()'))}
+    ${field('<span id="in-party-lbl">Supplier name</span>', `<input id="in-party" class="inp" list="dl-sites" placeholder="Supplier name">`)}
+    ${field('Material condition', seg('in-cond', [{ v: 'New', l: 'New' }, { v: 'Old', l: 'Old / Used' }], 'New'))}
+    <div class="grid grid-cols-2 gap-3">
+      ${field('GRN / Challan no.', `<input id="in-grn" class="inp" placeholder="GRN-001">`)}
+      ${field('Bill / Invoice no.', `<input id="in-bill" class="inp" placeholder="INV-001">`)}
+    </div>
+    ${field('Remarks', `<input id="in-rem" class="inp" placeholder="Optional">`)}
+    <datalist id="dl-sites">${(dbState.sites || []).map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+    <button onclick="saveInward()" class="btn btn-green w-full"><i data-lucide="check" class="w-4 h-4"></i> Save inward</button></div>`);
+  inSrcChanged();
+}
+function inSrcChanged() {
+  const site = segVal('in-src') === 'Site';
+  $('in-party-lbl').textContent = site ? 'From site' : 'Supplier name';
+  $('in-party').placeholder = site ? 'Site name' : 'Supplier name';
+  $('in-party').setAttribute('list', site ? 'dl-sites' : 'dl-none');
+}
+function saveInward() {
+  const mat = dbState.materials.find(m => m.id === $('in-mat').value);
+  const qty = num($('in-qty').value);
+  if (!mat) { showToast('Select a material.', 'error'); return; }
+  if (qty <= 0) { showToast('Enter a valid quantity.', 'error'); return; }
+  if (!$('in-date').value) { showToast('Select the date.', 'error'); return; }
+  const fromSite = segVal('in-src') === 'Site';
+  const party = $('in-party').value.trim();
+  const entry = { id: uid('in'), date: $('in-date').value, materialId: mat.id, materialName: mat.name, materialCategory: mat.category, unit: mat.unit,
+    qty, source: fromSite ? 'Site' : 'Supplier', supplier: party, condition: segVal('in-cond') || 'New',
+    grn: $('in-grn').value.trim(), bill: $('in-bill').value.trim(), remarks: $('in-rem').value.trim(),
+    addedBy: currentUser.fullname, createdAt: new Date().toISOString() };
+  const partial = { inward: [...dbState.inward, entry] };
+  if (fromSite && party) partial.sites = withNewName(dbState.sites, party);
+  commit(partial, 'Inward saved.').then(closeSheet).catch(() => {});
+}
+
+// ───────────── Outward ─────────────
+function contractorDatalist() { return `<datalist id="dl-ctr">${allContractorNames().map(n => `<option value="${esc(n)}">`).join('')}</datalist>`; }
+function openOutward(prefillContractor) {
+  openSheet('New issue / outward', `<div class="space-y-3">
+    <div class="grid grid-cols-2 gap-3">
+      ${field('Date *', `<input id="out-date" type="date" class="inp" value="${today()}">`)}
+      ${field('Quantity *', `<input id="out-qty" type="number" min="0" step="any" inputmode="decimal" class="inp" placeholder="0">`)}
+    </div>
+    ${field('Material *', `<select id="out-mat" class="inp" onchange="outMatChanged()">${materialOptions(null, '', true)}</select>`)}
+    <div id="out-hint" class="hidden text-xs rounded-lg px-3 py-2 border"></div>
+    ${field('Issue to', seg('out-type', [{ v: 'Contractor', l: 'Contractor', i: 'building-2' }, { v: 'Labour', l: 'Labour', i: 'user' }, { v: 'Site', l: 'Other site', i: 'truck' }], 'Contractor', 'outTypeChanged()'))}
+    <div id="ob-ctr">${field('<span id="ob-ctr-lbl">Contractor *</span>', `<input id="out-ctr" class="inp" list="dl-ctr" placeholder="Contractor / company name" value="${esc(prefillContractor || '')}">`)}</div>
+    <div id="ob-lab" class="hidden grid grid-cols-2 gap-3">
+      ${field('Labour name *', `<input id="out-lab" class="inp" placeholder="Worker name">`)}
+      ${field('Badge / ID', `<input id="out-badge" class="inp" placeholder="Badge no.">`)}
+    </div>
+    <div id="ob-site" class="hidden space-y-3">
+      ${field('Destination site *', `<input id="out-site" class="inp" list="dl-sites2" placeholder="e.g. CCO Site, MRC Nagar">`)}
+      <div class="grid grid-cols-2 gap-3">
+        ${field('Vehicle no.', `<input id="out-veh" class="inp" placeholder="TN 00 AB 0000">`)}
+        ${field('Challan / gate pass', `<input id="out-chl" class="inp" placeholder="Optional">`)}
       </div>
-      <table class="w-full text-xs">
-        <thead>
-          <tr class="text-left border-b border-slate-800">
-            <th class="pb-1.5 text-[9px] font-bold text-slate-500 uppercase">Date</th>
-            <th class="pb-1.5 text-[9px] font-bold text-slate-500 uppercase">Material</th>
-            <th class="pb-1.5 text-[9px] font-bold text-slate-500 uppercase text-right">Qty</th>
-            <th class="pb-1.5 text-[9px] font-bold text-slate-500 uppercase">Unit</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-800/60">
-          ${entries.map(e => `
-            <tr>
-              <td class="py-1 text-slate-400 whitespace-nowrap">${e.date}</td>
-              <td class="py-1 text-slate-300">${e.materialName}</td>
-              <td class="py-1 text-red-400 font-semibold text-right">${e.qty}</td>
-              <td class="py-1 text-slate-500">${e.unit}</td>
-            </tr>`).join('')}
-        </tbody>
-      </table>
-    </div>`).join('');
+    </div>
+    ${field('Condition of material given', seg('out-cond', [{ v: 'New', l: 'New' }, { v: 'Old', l: 'Old / Used' }], 'New'))}
+    ${field('Purpose / remarks', `<input id="out-pur" class="inp" placeholder="Purpose of issue">`)}
+    ${contractorDatalist()}<datalist id="dl-sites2">${(dbState.sites || []).map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+    <button onclick="saveOutward()" class="btn btn-red w-full"><i data-lucide="check" class="w-4 h-4"></i> Save issue</button></div>`);
 }
-
-// ── EXCEL ────────────────────────────────────────────────
-function downloadStoreExcel() {
-  const month = document.getElementById('report-month')?.value || '';
-  const year  = document.getElementById('report-year')?.value  || '';
-  const MN    = ['','January','February','March','April','May','June','July','August','September','October','November','December'];
-  const label = (month ? MN[Number(month)] : 'All Months') + (year ? ` ${year}` : '');
-  const wb    = XLSX.utils.book_new();
-
-  // Sheet 1: Stock Summary
-  const stock = computeStock();
-  const ws1   = XLSX.utils.aoa_to_sheet([
-    [`Store Stock Summary — ${label}`],
-    ['CTO Project | Chettinad Products and Services Pvt. Ltd.'],
-    [],
-    ['Material','Category','Total Received','Total Issued','Current Stock','Unit','Min Stock','Status'],
-    ...stock.map(m => [m.name, m.category, m.totalIn, m.totalOut, m.stock, m.unit, m.minStock, m.lowStock ? 'LOW STOCK ⚠' : 'OK'])
-  ]);
-  ws1['!cols'] = [{wch:26},{wch:12},{wch:16},{wch:14},{wch:14},{wch:8},{wch:11},{wch:12}];
-  XLSX.utils.book_append_sheet(wb, ws1, 'Stock Summary');
-
-  // Sheet 2: Inward Register
-  let inItems = [...dbState.inward];
-  if (month) inItems = inItems.filter(e => e.date?.split('-')[1] === month);
-  if (year)  inItems = inItems.filter(e => e.date?.split('-')[0] === year);
-  inItems.sort((a,b) => a.date.localeCompare(b.date));
-  const ws2 = XLSX.utils.aoa_to_sheet([
-    [`Inward Register — ${label}`],[],
-    ['Date','Material','Category','Qty','Unit','Supplier','GRN / Challan','Bill / Invoice','Remarks','Added By'],
-    ...inItems.map(e => [e.date, e.materialName, e.materialCategory, e.qty, e.unit, e.supplier, e.grn, e.bill, e.remarks, e.addedBy])
-  ]);
-  ws2['!cols'] = [{wch:12},{wch:26},{wch:12},{wch:7},{wch:7},{wch:22},{wch:16},{wch:16},{wch:22},{wch:18}];
-  XLSX.utils.book_append_sheet(wb, ws2, 'Inward Register');
-
-  // Sheet 3: Contractor Issue
-  let outItems = [...dbState.outward];
-  if (month) outItems = outItems.filter(e => e.date?.split('-')[1] === month);
-  if (year)  outItems = outItems.filter(e => e.date?.split('-')[0] === year);
-  outItems.sort((a,b) => a.date.localeCompare(b.date));
-  const contractorOut = outItems.filter(e => e.issuedToType === 'Contractor');
-  const ws3 = XLSX.utils.aoa_to_sheet([
-    [`Contractor-wise Issue Register — ${label}`],[],
-    ['Date','Material','Category','Qty','Unit','Issued To (Contractor)','Purpose','Issued By'],
-    ...contractorOut.map(e => [e.date, e.materialName, e.materialCategory, e.qty, e.unit, e.issuedToName, e.purpose, e.issuedBy])
-  ]);
-  ws3['!cols'] = [{wch:12},{wch:26},{wch:12},{wch:7},{wch:7},{wch:26},{wch:22},{wch:18}];
-  XLSX.utils.book_append_sheet(wb, ws3, 'Contractor Issue');
-
-  // Sheet 4: Labour Issue
-  const labourOut = outItems.filter(e => e.issuedToType === 'Labour');
-  const ws4 = XLSX.utils.aoa_to_sheet([
-    [`Labour-wise Issue Register — ${label}`],[],
-    ['Date','Material','Category','Qty','Unit','Labour Name','Badge / ID','Purpose','Issued By'],
-    ...labourOut.map(e => [e.date, e.materialName, e.materialCategory, e.qty, e.unit, e.issuedToName, e.labourId, e.purpose, e.issuedBy])
-  ]);
-  ws4['!cols'] = [{wch:12},{wch:26},{wch:12},{wch:7},{wch:7},{wch:22},{wch:12},{wch:22},{wch:18}];
-  XLSX.utils.book_append_sheet(wb, ws4, 'Labour Issue');
-
-  XLSX.writeFile(wb, `Store_Report_${label.replace(/\s+/g,'_')}.xlsx`);
-  showToast('Excel report downloaded!', 'success');
+function outTypeChanged() {
+  const t = segVal('out-type');
+  $('ob-ctr').classList.toggle('hidden', t === 'Site');
+  $('ob-lab').classList.toggle('hidden', t !== 'Labour');
+  $('ob-site').classList.toggle('hidden', t !== 'Site');
+  $('ob-ctr-lbl').textContent = t === 'Labour' ? "Labour's contractor *" : 'Contractor *';
 }
-
-// ── ADMIN ────────────────────────────────────────────────
-function renderAdminUsers() {
-  if (currentUser.role !== 'Store Incharge') {
-    document.getElementById('admin-users-section').innerHTML = '<p class="text-xs text-slate-500 italic">Admin access is restricted to Store Incharge.</p>';
-    return;
+function outMatChanged() {
+  const hint = $('out-hint'), id = $('out-mat').value;
+  if (!id) { hint.classList.add('hidden'); return; }
+  const x = computeAll(dbState).items[id];
+  hint.classList.remove('hidden');
+  hint.className = `text-xs rounded-lg px-3 py-2 border ${x.usable <= 0 ? 'bg-red-500/10 border-red-500/30 text-red-300' : 'bg-blue-500/10 border-blue-500/30 text-blue-200'}`;
+  hint.textContent = `Available in store: ${fmtQty(x.usable)} ${x.m.unit}${isReturnable(x.m) ? ' · returnable item' : ' · consumable'}`;
+}
+function saveOutward() {
+  const mat = dbState.materials.find(m => m.id === $('out-mat').value);
+  const qty = num($('out-qty').value);
+  if (!mat) { showToast('Select a material.', 'error'); return; }
+  if (qty <= 0) { showToast('Enter a valid quantity.', 'error'); return; }
+  if (!$('out-date').value) { showToast('Select the date.', 'error'); return; }
+  const avail = computeAll(dbState).items[mat.id].usable;
+  if (qty > avail + 0.0001) { showToast(`Insufficient stock! Available: ${fmtQty(avail)} ${mat.unit}`, 'error'); return; }
+  const type = segVal('out-type');
+  let contractor = '', issuedToName = '', labourId = '', toSite = '', vehicleNo = '', challanNo = '';
+  if (type === 'Site') {
+    toSite = $('out-site').value.trim().replace(/\s+/g, ' ');
+    if (!toSite) { showToast('Enter the destination site.', 'error'); return; }
+    issuedToName = toSite; vehicleNo = $('out-veh').value.trim(); challanNo = $('out-chl').value.trim();
+  } else {
+    contractor = canonName($('out-ctr').value);
+    if (!contractor) { showToast(type === 'Labour' ? "Enter the labour's contractor." : 'Enter the contractor name.', 'error'); return; }
+    if (type === 'Labour') {
+      issuedToName = $('out-lab').value.trim().replace(/\s+/g, ' ');
+      if (!issuedToName) { showToast('Enter the labour name.', 'error'); return; }
+      labourId = $('out-badge').value.trim();
+    } else issuedToName = contractor;
   }
-  document.getElementById('store-users-list').innerHTML = dbState.users.map(u => `
-    <div class="flex items-center justify-between bg-slate-900 border border-construction-border rounded-lg px-3 py-2">
-      <div>
-        <p class="text-xs font-semibold text-slate-200">${u.fullname}</p>
-        <p class="text-[9px] text-blue-400 uppercase">${u.username} · ${u.role}</p>
-      </div>
-      <span class="text-[9px] font-bold text-slate-500">PIN: ${u.pin}</span>
-    </div>`).join('');
+  const entry = { id: uid('out'), date: $('out-date').value, materialId: mat.id, materialName: mat.name, materialCategory: mat.category, unit: mat.unit,
+    qty, issuedToType: type, issuedToName, contractorName: contractor, labourId, toSite, vehicleNo, challanNo,
+    condition: segVal('out-cond') || 'New', purpose: $('out-pur').value.trim(), issuedBy: currentUser.fullname, createdAt: new Date().toISOString() };
+  const partial = { outward: [...dbState.outward, entry] };
+  if (contractor) partial.contractors = withNewName(dbState.contractors, contractor);
+  if (toSite) partial.sites = withNewName(dbState.sites, toSite);
+  commit(partial, type === 'Site' ? 'Site transfer saved.' : 'Issue saved.').then(closeSheet).catch(() => {});
 }
 
-function saveStoreUser() {
-  const username = document.getElementById('admin-username').value.trim().toLowerCase();
-  const fullname = document.getElementById('admin-fullname').value.trim();
-  const role     = document.getElementById('admin-role').value;
-  const pin      = document.getElementById('admin-pin').value.trim();
-  if (!username || !fullname || pin.length !== 5 || isNaN(Number(pin))) {
-    showToast('Fill all fields. PIN must be exactly 5 digits.', 'error'); return;
+// ───────────── Returns ─────────────
+function openReturn(prefillContractor) {
+  const holders = Object.values(computeAll(dbState).holdings).filter(h => h.totalInHand > 0.0001).sort((a, b) => a.name.localeCompare(b.name));
+  if (!holders.length) { openSheet('Record return', emptyBox('users', 'No contractor is holding any returnable material right now.')); return; }
+  const pre = holders.find(h => norm(h.name) === norm(prefillContractor)) || (holders.length === 1 ? holders[0] : null);
+  openSheet('Record return', `<div class="space-y-3">
+    ${field('Date *', `<input id="ret-date" type="date" class="inp" value="${today()}">`)}
+    ${field('Returned by contractor *', `<select id="ret-ctr" class="inp" onchange="retCtrChanged()"><option value="">Select contractor…</option>` +
+      holders.map(h => `<option value="${esc(h.name)}" ${pre && pre.key === h.key ? 'selected' : ''}>${esc(h.name)} — ${h.lines} item${h.lines > 1 ? 's' : ''} in hand</option>`).join('') + `</select>`)}
+    ${field('Material *', `<select id="ret-mat" class="inp" onchange="retMatChanged()"><option value="">Select contractor first…</option></select>`)}
+    <div id="ret-hint" class="hidden text-xs rounded-lg px-3 py-2 border bg-amber-500/10 border-amber-500/30 text-amber-200"></div>
+    <div class="grid grid-cols-2 gap-3 items-end">
+      ${field('Quantity returned *', `<input id="ret-qty" type="number" min="0" step="any" inputmode="decimal" class="inp" placeholder="0">`)}
+      <button type="button" class="btn btn-ghost" onclick="retAll()">Return all</button>
+    </div>
+    ${field('Condition of returned material *', `<div class="grid grid-cols-2 gap-2" data-seg="ret-cond">` + RET_CONDS.map((c, i) =>
+      `<button type="button" data-v="${c.id}" class="seg-b ${c.seg} ${i === 0 ? 'on' : ''}" onclick="segPick('ret-cond','${c.id}')"><i data-lucide="${c.icon}" class="w-3.5 h-3.5"></i>${c.label}</button>`).join('') + `</div>`)}
+    <p class="text-[10px] text-slate-500">Good → goes back to store stock. Damaged / Not usable / Condemned are kept separate and do not add to usable stock.</p>
+    ${field('Returned by (person) — optional', `<input id="ret-by" class="inp" placeholder="Labour / supervisor name">`)}
+    ${field('Remarks', `<input id="ret-rem" class="inp" placeholder="Optional">`)}
+    <button onclick="saveReturn()" class="btn btn-amber w-full"><i data-lucide="check" class="w-4 h-4"></i> Save return</button></div>`);
+  if (pre) retCtrChanged();
+}
+function retCtrChanged() {
+  const name = $('ret-ctr').value, sel = $('ret-mat');
+  const h = computeAll(dbState).holdings[norm(name)];
+  const its = h ? Object.values(h.items).filter(i => i.inHand > 0.0001).sort((a, b) => a.name.localeCompare(b.name)) : [];
+  sel.innerHTML = its.length ? '<option value="">Select material…</option>' + its.map(i => `<option value="${i.matId}">${esc(i.name)} — in hand ${fmtQty(i.inHand)} ${esc(i.unit)}</option>`).join('')
+    : '<option value="">Select contractor first…</option>';
+  if (its.length === 1) { sel.value = its[0].matId; }
+  retMatChanged();
+}
+function retMatChanged() {
+  const hint = $('ret-hint'), name = $('ret-ctr').value, id = $('ret-mat').value;
+  if (!id) { hint.classList.add('hidden'); return; }
+  const h = computeAll(dbState).holdings[norm(name)], i = h && h.items[id];
+  if (!i) { hint.classList.add('hidden'); return; }
+  hint.classList.remove('hidden');
+  hint.textContent = `${h.name} holds ${fmtQty(i.inHand)} ${i.unit} (issued ${fmtQty(i.issued)}, returned ${fmtQty(i.returned)})`;
+}
+function retAll() {
+  const h = computeAll(dbState).holdings[norm($('ret-ctr').value)], i = h && h.items[$('ret-mat').value];
+  if (i) $('ret-qty').value = i.inHand;
+}
+function saveReturn() {
+  const name = $('ret-ctr').value, mat = dbState.materials.find(m => m.id === $('ret-mat').value), qty = num($('ret-qty').value);
+  if (!name) { showToast('Select the contractor.', 'error'); return; }
+  if (!mat) { showToast('Select the material.', 'error'); return; }
+  if (qty <= 0) { showToast('Enter a valid quantity.', 'error'); return; }
+  if (!$('ret-date').value) { showToast('Select the date.', 'error'); return; }
+  const inHand = getInHand(dbState, name, mat.id);
+  if (qty > inHand + 0.0001) { showToast(`${name} holds only ${fmtQty(inHand)} ${mat.unit}.`, 'error'); return; }
+  const entry = { id: uid('ret'), date: $('ret-date').value, materialId: mat.id, materialName: mat.name, materialCategory: mat.category, unit: mat.unit,
+    qty, contractorName: computeAll(dbState).holdings[norm(name)].name, condition: segVal('ret-cond') || 'Good',
+    returnedBy: $('ret-by').value.trim(), remarks: $('ret-rem').value.trim(), receivedBy: currentUser.fullname, createdAt: new Date().toISOString() };
+  commit({ returns: [...dbState.returns, entry] }, 'Return saved — ' + condOf(entry.condition).short + '.').then(closeSheet).catch(() => {});
+}
+
+// ───────────── Delete an entry (guards stock/holding from going negative) ─────────────
+function deleteEntry(kind, id) {
+  const next = dbState[kind].filter(e => e.id !== id);
+  const bad = stockViolation({ ...dbState, [kind]: next });
+  if (bad) { showToast('Cannot delete: ' + bad, 'error'); return; }
+  askConfirm('Delete this entry? Stock and contractor holding will be recalculated.', () =>
+    commit({ [kind]: next }, 'Entry deleted.').catch(() => {}));
+}
+
+// ───────────── Admin ─────────────
+function renderAdmin() {
+  $('admin-sync-label').textContent = dbState.lastSync ? 'Last sync: ' + new Date(dbState.lastSync).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Not synced yet';
+  const used = new Set(Object.keys(computeAll(dbState).holdings));
+  dbState.outward.forEach(e => used.add(norm(e.contractorName))); dbState.returns.forEach(e => used.add(norm(e.contractorName)));
+  const master = new Set((dbState.contractors || []).map(norm));
+  $('admin-contractors').innerHTML = allContractorNames().map(n => {
+    const k = norm(n), canRemove = master.has(k) && !used.has(k);
+    return `<div class="card-soft px-3 py-2 flex items-center justify-between gap-2"><div class="min-w-0"><p class="text-xs font-bold text-slate-200 truncate">${esc(n)}</p>
+      <p class="text-[9px] text-slate-500">${used.has(k) ? 'Has transactions' : master.has(k) ? 'No transactions' : 'From CTO Connect'}</p></div>
+      ${canRemove ? iconBtn('trash-2', `removeContractorMaster(this.dataset.n)" data-n="${esc(n)}`) : ''}</div>`;
+  }).join('') || '<p class="text-[11px] text-slate-500">No contractors yet — they are added automatically when you issue material.</p>';
+  $('admin-users').innerHTML = dbState.users.map(u => `<div class="card-soft px-3 py-2 flex items-center justify-between gap-2">
+    <div class="min-w-0"><p class="text-xs font-bold text-slate-200 truncate">${esc(u.fullname)} <span class="text-slate-500 font-normal">(${esc(u.username)})</span></p>
+    <p class="text-[9px] text-orange-400 uppercase font-bold">${esc(u.role)}</p></div>
+    <div class="flex">${iconBtn('pencil', `editUser('${u.id}')`, 'hover:text-blue-400')}${u.id !== currentUser.id ? iconBtn('trash-2', `deleteUser('${u.id}')`) : ''}</div></div>`).join('');
+  icons();
+}
+function addContractorMaster() {
+  const n = $('admin-new-contractor').value.trim().replace(/\s+/g, ' ');
+  if (!n) { showToast('Enter a name.', 'error'); return; }
+  if (allContractorNames().some(x => norm(x) === norm(n))) { showToast('Already in the list.', 'error'); return; }
+  commit({ contractors: [...(dbState.contractors || []), n] }, 'Contractor added.').then(() => { $('admin-new-contractor').value = ''; }).catch(() => {});
+}
+function removeContractorMaster(name) {
+  commit({ contractors: (dbState.contractors || []).filter(n => norm(n) !== norm(name)) }, 'Contractor removed.').catch(() => {});
+}
+function editUser(id) {
+  const u = dbState.users.find(x => x.id === id); if (!u) return;
+  $('admin-username').value = u.username; $('admin-fullname').value = u.fullname; $('admin-role').value = u.role; $('admin-pin').value = u.pin;
+  $('admin-fullname').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function saveUser() {
+  const username = $('admin-username').value.trim().toLowerCase(), fullname = $('admin-fullname').value.trim(), role = $('admin-role').value, pin = $('admin-pin').value.trim();
+  if (!/^[a-z0-9_]{3,}$/.test(username)) { showToast('Username: lowercase letters/numbers, min 3.', 'error'); return; }
+  if (!fullname) { showToast('Enter full name.', 'error'); return; }
+  if (!/^\d{5}$/.test(pin)) { showToast('PIN must be exactly 5 digits.', 'error'); return; }
+  const ex = dbState.users.find(u => u.username.toLowerCase() === username);
+  const users = ex ? dbState.users.map(u => u.id === ex.id ? { ...u, fullname, role, pin } : u) : [...dbState.users, { id: 'str-' + Date.now(), username, fullname, role, pin }];
+  if (!users.some(u => u.role === 'Store Incharge')) { showToast('At least one Store Incharge is required.', 'error'); return; }
+  commit({ users }, ex ? 'User updated.' : 'User added.').then(() => ['admin-username', 'admin-fullname', 'admin-pin'].forEach(i => $(i).value = '')).catch(() => {});
+}
+function deleteUser(id) {
+  const users = dbState.users.filter(u => u.id !== id);
+  if (!users.some(u => u.role === 'Store Incharge')) { showToast('At least one Store Incharge is required.', 'error'); return; }
+  askConfirm('Delete this user?', () => commit({ users }, 'User deleted.').catch(() => {}));
+}
+function downloadBackup() {
+  const data = { exportedAt: new Date().toISOString(), materials: dbState.materials, inward: dbState.inward, outward: dbState.outward, returns: dbState.returns, contractors: dbState.contractors, sites: dbState.sites };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  a.download = `CPSPL_Store_Backup_${today()}.json`; document.body.appendChild(a); a.click(); a.remove();
+}
+
+// ════════════════════════════════════════════════════════════
+//  REPORTS & EXCEL
+// ════════════════════════════════════════════════════════════
+let repType = 'contractor';
+function setRepType(v) { repType = v; renderReports(); }
+function repPeriod() { return { m: $('rep-month').value, y: $('rep-year').value }; }
+function inPeriod(d, p) { d = d || ''; return (!p.y || d.slice(0, 4) === p.y) && (!p.m || d.slice(5, 7) === p.m); }
+function periodLabel(p) { return (p.m ? MON[+p.m - 1] + ' ' : '') + (p.y || (p.m ? '' : 'All time')); }
+
+function reportData(p) {
+  const c = computeAll(dbState);
+  const out = dbState.outward.filter(e => inPeriod(e.date, p)).sort(byNewest);
+  const ret = dbState.returns.filter(e => inPeriod(e.date, p)).sort(byNewest);
+  const inw = dbState.inward.filter(e => inPeriod(e.date, p)).sort(byNewest);
+  // contractor × material within period
+  const map = {};
+  out.filter(e => e.issuedToType !== 'Site').forEach(e => {
+    const m = dbState.materials.find(x => x.id === e.materialId); if (!m || !isReturnable(m)) return;
+    const cn = contractorOf(e), k = norm(cn) + '|' + e.materialId;
+    map[k] = map[k] || { contractor: cn, material: e.materialName, category: e.materialCategory, unit: e.unit, matId: e.materialId, issued: 0, Good: 0, Damaged: 0, NotUsable: 0, Condemned: 0 };
+    map[k].issued += num(e.qty);
+  });
+  ret.forEach(e => {
+    const m = dbState.materials.find(x => x.id === e.materialId); if (!m || !isReturnable(m)) return;
+    const k = norm(e.contractorName) + '|' + e.materialId;
+    map[k] = map[k] || { contractor: e.contractorName, material: e.materialName, category: e.materialCategory, unit: e.unit, matId: e.materialId, issued: 0, Good: 0, Damaged: 0, NotUsable: 0, Condemned: 0 };
+    map[k][e.condition] = (map[k][e.condition] || 0) + num(e.qty);
+  });
+  const ctrRows = Object.values(map).map(r => {
+    const h = c.holdings[norm(r.contractor)], hi = h && h.items[r.matId];
+    return { ...r, issued: r2(r.issued), returned: r2(r.Good + r.Damaged + r.NotUsable + r.Condemned), inHand: hi ? hi.inHand : 0 };
+  }).sort((a, b) => a.contractor.localeCompare(b.contractor) || a.material.localeCompare(b.material));
+  return { c, out, ret, inw, ctrRows, labour: out.filter(e => e.issuedToType === 'Labour'), site: out.filter(e => e.issuedToType === 'Site') };
+}
+
+function renderReports() {
+  const ys = $('rep-year');
+  if (!ys.options.length) {
+    const y = new Date().getFullYear();
+    ys.innerHTML = '<option value="">All</option>' + [y + 1, y, y - 1, y - 2].map(v => `<option value="${v}">${v}</option>`).join('');
+    ys.value = String(y);
   }
-  const users   = [...dbState.users];
-  const existing= users.findIndex(u => u.username === username);
-  if (existing >= 0) { users[existing] = { ...users[existing], fullname, role, pin }; }
-  else { users.push({ id: 'str-' + Date.now(), username, fullname, role, pin }); }
-  dbState.users = users;
-  pushToFirebase({ users });
-  renderAdminUsers();
-  ['admin-username','admin-fullname','admin-pin'].forEach(id => document.getElementById(id).value = '');
-  showToast('User saved!', 'success');
+  $('rep-chips').innerHTML = pillRow([{ v: 'contractor', l: 'Contractor-wise' }, { v: 'labour', l: 'Labour-wise' }, { v: 'returns', l: 'Returns (date-wise)' }, { v: 'site', l: 'Site transfers' }, { v: 'stock', l: 'Stock summary' }], repType, 'setRepType');
+  const p = repPeriod(), d = reportData(p);
+  const wrap = (title, head, body, count) => `<div class="card overflow-hidden"><div class="px-4 py-3 border-b border-construction-border flex items-center justify-between">
+    <h3 class="text-xs font-black uppercase text-slate-200 tracking-widest">${title}</h3><span class="text-[10px] text-slate-500">${periodLabel(p)} · ${count} row${count === 1 ? '' : 's'}</span></div>
+    ${count ? `<div class="overflow-x-auto"><table class="tbl"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>` : `<div class="p-6">${emptyBox('file-x', 'No data for this period.')}</div>`}</div>`;
+  let html = '';
+  if (repType === 'contractor') {
+    html = wrap('Contractor-wise issue / return', '<th>Contractor</th><th>Material</th><th class="r">Issued</th><th class="r">Good</th><th class="r">Dmg</th><th class="r">N/U</th><th class="r">Cond</th><th class="r">In hand*</th>',
+      d.ctrRows.map(r => `<tr><td class="font-bold text-slate-100">${esc(r.contractor)}</td><td>${esc(r.material)} <span class="text-[9px] text-slate-500">${esc(r.unit)}</span></td>
+        <td class="r">${fmtQty(r.issued)}</td><td class="r text-emerald-400">${fmtQty(r.Good)}</td><td class="r text-amber-400">${fmtQty(r.Damaged)}</td><td class="r text-orange-400">${fmtQty(r.NotUsable)}</td><td class="r text-red-400">${fmtQty(r.Condemned)}</td>
+        <td class="r font-black ${r.inHand > 0 ? 'text-amber-400' : 'text-slate-500'}">${fmtQty(r.inHand)}</td></tr>`).join(''), d.ctrRows.length) +
+      '<p class="text-[10px] text-slate-600">* In hand is the overall balance (all time) for returnable materials; other columns follow the selected period.</p>';
+  } else if (repType === 'labour') {
+    html = wrap('Labour-wise issues', '<th>Date</th><th>Labour</th><th>Contractor</th><th>Material</th><th class="r">Qty</th><th>Cond.</th>',
+      d.labour.map(e => `<tr><td class="whitespace-nowrap">${fmtDate(e.date)}</td><td class="font-bold text-slate-100">${esc(e.issuedToName)}${e.labourId ? ` <span class="text-[9px] text-slate-500">#${esc(e.labourId)}</span>` : ''}</td>
+        <td>${esc(e.contractorName || '—')}</td><td>${esc(e.materialName)}</td><td class="r font-bold">${fmtQty(e.qty)} <span class="text-[9px] text-slate-500">${esc(e.unit)}</span></td><td>${issueCondChip(e.condition)}</td></tr>`).join(''), d.labour.length);
+  } else if (repType === 'returns') {
+    html = wrap('Returns — date-wise', '<th>Date</th><th>Contractor</th><th>Material</th><th class="r">Qty</th><th>Condition</th><th>By</th>',
+      d.ret.map(e => `<tr><td class="whitespace-nowrap">${fmtDate(e.date)}</td><td class="font-bold text-slate-100">${esc(e.contractorName)}</td><td>${esc(e.materialName)}</td>
+        <td class="r font-bold">${fmtQty(e.qty)} <span class="text-[9px] text-slate-500">${esc(e.unit)}</span></td><td>${condChip(e.condition)}</td><td>${esc(e.returnedBy || '—')}</td></tr>`).join(''), d.ret.length);
+  } else if (repType === 'site') {
+    html = wrap('Transfers to other sites', '<th>Date</th><th>Site</th><th>Material</th><th class="r">Qty</th><th>Vehicle</th><th>Challan</th>',
+      d.site.map(e => `<tr><td class="whitespace-nowrap">${fmtDate(e.date)}</td><td class="font-bold text-slate-100">${esc(e.toSite || e.issuedToName)}</td><td>${esc(e.materialName)}</td>
+        <td class="r font-bold">${fmtQty(e.qty)} <span class="text-[9px] text-slate-500">${esc(e.unit)}</span></td><td>${esc(e.vehicleNo || '—')}</td><td>${esc(e.challanNo || '—')}</td></tr>`).join(''), d.site.length);
+  } else {
+    const rows = dbState.materials.map(m => ({ m, x: d.c.items[m.id] }));
+    html = wrap('Stock summary (all time)', '<th>Material</th><th>Cat.</th><th class="r">Store</th><th class="r">Contr.</th><th class="r">Dmg</th><th class="r">N/U</th><th class="r">Cond</th><th class="r">Total</th>',
+      rows.map(({ m, x }) => `<tr><td class="font-bold text-slate-100">${esc(m.name)} <span class="text-[9px] text-slate-500">${esc(m.unit)}</span></td><td>${catChip(m.category)}</td>
+        <td class="r font-black ${x.low ? 'text-red-400' : 'text-emerald-400'}">${fmtQty(x.usable)}</td><td class="r text-amber-400">${fmtQty(x.inHand)}</td><td class="r text-yellow-400">${fmtQty(x.damaged)}</td>
+        <td class="r text-orange-400">${fmtQty(x.notUsable)}</td><td class="r text-red-400">${fmtQty(x.condemned)}</td><td class="r font-black">${fmtQty(x.total)}</td></tr>`).join(''), rows.length);
+  }
+  $('rep-out').innerHTML = html; icons();
 }
 
-// ── TOAST ────────────────────────────────────────────────
-function showToast(msg, type = 'info') {
-  const t = document.getElementById('toast');
-  const c = { success: 'bg-green-700', error: 'bg-red-700', info: 'bg-blue-700' };
-  t.className = `fixed top-4 right-4 z-[200] max-w-xs w-full px-4 py-3 rounded-xl text-sm font-semibold text-white shadow-2xl ${c[type]||c.info}`;
-  t.textContent = msg;
-  t.classList.remove('hidden');
-  clearTimeout(t._timer);
-  t._timer = setTimeout(() => t.classList.add('hidden'), 3500);
+function downloadExcel() {
+  if (typeof XLSX === 'undefined') { showToast('Excel library not loaded — check internet.', 'error'); return; }
+  const p = repPeriod(), d = reportData(p), wb = XLSX.utils.book_new();
+  const add = (name, rows, widths) => {
+    const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Info: 'No data' }]);
+    if (widths) ws['!cols'] = widths.map(w => ({ wch: w }));
+    XLSX.utils.book_append_sheet(wb, ws, name);
+  };
+  add('Stock Summary', dbState.materials.map(m => { const x = d.c.items[m.id]; return { Material: m.name, Category: m.category, Unit: m.unit, Type: isReturnable(m) ? 'Returnable' : 'Consumable',
+    'Total Received': x.totalIn, 'Total Issued': x.totalOut, 'Returned Good': x.retGood, 'Store Stock (usable)': x.usable, 'With Contractors': x.inHand,
+    Damaged: x.damaged, 'Not Usable': x.notUsable, Condemned: x.condemned, 'Total Stock': x.total, 'Min Stock': num(m.minStock), Status: x.low ? 'LOW' : 'OK' }; }), [26, 11, 8, 12, 14, 12, 13, 18, 16, 10, 11, 11, 12, 10, 8]);
+  add('Inward', d.inw.map(e => ({ Date: e.date, Material: e.materialName, Category: e.materialCategory, Qty: num(e.qty), Unit: e.unit, Source: e.source === 'Site' ? 'Other site' : 'Supplier',
+    'Supplier / Site': e.supplier || '', Condition: e.condition === 'Old' ? 'Old / Used' : 'New', 'GRN / Challan': e.grn || '', 'Bill No': e.bill || '', Remarks: e.remarks || '' })), [12, 26, 11, 8, 8, 11, 22, 11, 14, 12, 22]);
+  add('Outward', d.out.map(e => ({ Date: e.date, Material: e.materialName, Category: e.materialCategory, Qty: num(e.qty), Unit: e.unit, 'Issued To Type': e.issuedToType === 'Site' ? 'Other site' : e.issuedToType,
+    'Issued To': e.issuedToName, Contractor: e.contractorName || '', 'Badge No': e.labourId || '', Site: e.toSite || '', Vehicle: e.vehicleNo || '', Challan: e.challanNo || '',
+    Condition: e.condition === 'Old' ? 'Old / Used' : 'New', Purpose: e.purpose || '', 'Issued By': e.issuedBy || '' })), [12, 26, 11, 8, 8, 14, 22, 22, 10, 18, 14, 12, 11, 22, 16]);
+  add('Returns', d.ret.map(e => ({ Date: e.date, Contractor: e.contractorName, Material: e.materialName, Category: e.materialCategory, Qty: num(e.qty), Unit: e.unit,
+    Condition: condOf(e.condition).label, 'Returned By': e.returnedBy || '', Remarks: e.remarks || '', 'Received By': e.receivedBy || '' })), [12, 22, 26, 11, 8, 8, 16, 18, 22, 16]);
+  add('Contractor Holding', Object.values(d.c.holdings).flatMap(h => Object.values(h.items).map(i => ({ Contractor: h.name, Material: i.name, Category: i.category, Unit: i.unit,
+    Issued: i.issued, 'Issued New': i.condNew, 'Issued Old': i.condOld, Returned: i.returned, 'Returned Good': i.retGood, 'Returned Damaged': i.retDamaged,
+    'Returned Not Usable': i.retNotUsable, 'Returned Condemned': i.retCondemned, 'In Hand': i.inHand, 'Last Issue': i.lastIssue, 'Last Return': i.lastReturn }))), [22, 26, 11, 8, 9, 10, 10, 10, 13, 15, 17, 17, 9, 12, 12]);
+  add('Labour Issues', d.labour.map(e => ({ Date: e.date, Labour: e.issuedToName, 'Badge No': e.labourId || '', Contractor: e.contractorName || '', Material: e.materialName, Qty: num(e.qty), Unit: e.unit,
+    Condition: e.condition === 'Old' ? 'Old / Used' : 'New', Purpose: e.purpose || '' })), [12, 22, 10, 22, 26, 8, 8, 11, 22]);
+  XLSX.writeFile(wb, `CPSPL_Store_${periodLabel(p).replace(/\s+/g, '_')}.xlsx`);
+  showToast('Excel downloaded.', 'success');
 }
 
-// ── STARTUP ──────────────────────────────────────────────
+// ════════════════════════════════════════════════════════════
+//  STARTUP
+// ════════════════════════════════════════════════════════════
+function tryRestoreSession() {
+  try {
+    const id = sessionStorage.getItem('cpspl_store_user');
+    const u = id && dbState.users.find(x => x.id === id);
+    if (u) { currentUser = u; enterApp(); }
+  } catch (e) {}
+}
 window.addEventListener('load', () => {
-  try { lucide.createIcons(); } catch(e) {}
+  icons();
   try {
     const saved = localStorage.getItem('cpspl_store_fb');
     if (saved) {
       const cfg = JSON.parse(saved);
       if (cfg.apiKey && cfg.projectId) {
-        document.getElementById('fb-apiKey').value     = cfg.apiKey;
-        document.getElementById('fb-authDomain').value = cfg.authDomain || '';
-        document.getElementById('fb-projectId').value  = cfg.projectId;
+        $('fb-apiKey').value = cfg.apiKey; $('fb-authDomain').value = cfg.authDomain || ''; $('fb-projectId').value = cfg.projectId;
         if (!firebase.apps.length) firebase.initializeApp(cfg);
         db = firebase.firestore();
         startFirestore();
         return;
       }
     }
-  } catch(e) {}
-  // Show setup form (already visible by default, just ensure it)
-  document.getElementById('view-firebase-setup').style.display = '';
+  } catch (e) { console.warn('Auto-connect failed:', e); }
+  $('view-firebase-setup').classList.remove('hidden');
 });
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
 </body>
 </html>
