@@ -1413,14 +1413,15 @@ function openInward(eid) {
     <button onclick="saveInward()" class="btn btn-green w-full"><i data-lucide="check" class="w-4 h-4"></i> Save inward</button></div>`);
   inSrcChanged();
   const e = eid && dbState.inward.find(x => x.id === eid);
-  if (e) {
+  if (eid && !e) showToast('Entry not found — pull to refresh and try again.', 'error');
+  if (e) { try {
     editId = e.id; $('sheet-title').textContent = 'Edit inward';
     $('in-date').value = e.date; $('in-qty').value = e.qty; $('in-mat').value = e.materialId;
     segPick('in-src', e.source === 'Site' ? 'Site' : 'Supplier'); inSrcChanged();
     $('in-party').value = e.supplier || ''; segPick('in-cond', e.condition === 'Old' ? 'Old' : 'New');
     $('in-grn').value = e.grn || ''; $('in-bill').value = e.bill || ''; $('in-rem').value = e.remarks || '';
     document.querySelector('#sheet-body button[onclick="saveInward()"]').lastChild.textContent = ' Update inward';
-  }
+  } catch (err) { showToast('Edit error: ' + err.message, 'error'); } }
 }
 function inSrcChanged() {
   const site = segVal('in-src') === 'Site';
@@ -1475,14 +1476,15 @@ function openOutward(prefillContractor, eid) {
     ${contractorDatalist()}<datalist id="dl-sites2">${(dbState.sites || []).map(s => `<option value="${esc(s)}">`).join('')}</datalist>
     <button onclick="saveOutward()" class="btn btn-red w-full"><i data-lucide="check" class="w-4 h-4"></i> Save issue</button></div>`);
   const e = eid && dbState.outward.find(x => x.id === eid);
-  if (e) {
+  if (eid && !e) showToast('Entry not found — pull to refresh and try again.', 'error');
+  if (e) { try {
     editId = e.id; $('sheet-title').textContent = 'Edit issue / outward';
     $('out-date').value = e.date; $('out-qty').value = e.qty; $('out-mat').value = e.materialId; outMatChanged();
     segPick('out-type', e.issuedToType === 'Site' ? 'Site' : 'Contractor'); outTypeChanged();
     $('out-ctr').value = e.contractorName || ''; $('out-site').value = e.toSite || ''; $('out-veh').value = e.vehicleNo || ''; $('out-chl').value = e.challanNo || '';
     segPick('out-cond', e.condition === 'Old' ? 'Old' : 'New'); $('out-pur').value = e.purpose || '';
     document.querySelector('#sheet-body button[onclick="saveOutward()"]').lastChild.textContent = ' Update issue';
-  }
+  } catch (err) { showToast('Edit error: ' + err.message, 'error'); } }
 }
 function outTypeChanged() {
   const t = segVal('out-type');
