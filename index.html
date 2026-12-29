@@ -722,6 +722,7 @@ function startFirestore() {
     dbState.lastSync  = (d.safetyStock && d.safetyStock.lastSync) || '';
     if (d.ctoSync) applyCtoSync(d.ctoSync);
     if (!(d.seedsApplied || []).includes(SEED_ID)) applySeed();
+    else if (!(d.seedsApplied || []).includes(HELMET_ID)) applyHelmetColours();
     setStatus(true);
     if (currentUser) refreshCurrentTab(); else tryRestoreSession();
   }, () => setStatus(false));
@@ -2011,6 +2012,42 @@ function applySeed() {
     return true;
   })).then(done => { if (done) showToast(SEED_ROWS.length + ' register entries imported.', 'success'); })
     .catch(e => { window.__seeding = false; console.warn('seed failed', e); });
+}
+
+// ───────────── Helmets kept colour-wise (one-time migration) ─────────────
+const HELMET_ID = 'helmet-colours-2026-12-29';
+const HELMET_COLOURS = ['White', 'Yellow', 'Blue', 'Red', 'Green', 'Orange', 'Violet'];
+function applyHelmetColours() {
+  if (!db || window.__helm) return;
+  window.__helm = true;
+  const ref = db.collection('cpspl_store').doc('state');
+  db.runTransaction(tx => tx.get(ref).then(snap => {
+    if (!snap.exists) return false;
+    const d = snap.data();
+    if ((d.seedsApplied || []).includes(HELMET_ID)) return false;
+    let mats = (d.materials || []).slice(); const ent = { inward: (d.inward || []).slice(), outward: (d.outward || []).slice(), returns: (d.returns || []).slice() };
+    const byName = {}; mats.forEach(m => { byName[norm(m.name)] = m; });
+    const target = {};
+    HELMET_COLOURS.forEach((c, i) => {
+      const nm = 'Safety Helmet - ' + c; let m = byName[norm(nm)];
+      if (!m) { m = { id: 'm-helm-' + (i + 1), name: nm, category: 'Safety', unit: 'Nos', minStock: 0 }; mats.push(m); }
+      target[c] = m;
+    });
+    const old = { 'safety helmet white': 'White', 'white helmet': 'White', 'yellow helmet': 'Yellow', 'violet helmet': 'Violet', 'safety helmet': null };
+    const remap = {};
+    mats.forEach(m => { const k = norm(m.name); if (k in old && old[k]) remap[m.id] = target[old[k]]; });
+    ['inward', 'outward', 'returns'].forEach(t => { ent[t] = ent[t].map(e => {
+      const m = remap[e.materialId]; if (!m) return e;
+      return { ...e, materialId: m.id, materialName: m.name, materialCategory: m.category, unit: m.unit };
+    }); });
+    ent.inward = ent.inward.map(e => (/^in-seed-/.test(e.id) && e.materialName === 'Safety Helmet - Violet') ? { ...e, remarks: 'Register import' } : e);
+    const used = new Set(); ['inward', 'outward', 'returns'].forEach(t => ent[t].forEach(e => used.add(e.materialId)));
+    mats = mats.filter(m => !(remap[m.id] || (norm(m.name) === 'safety helmet' && !used.has(m.id))));
+    const derived = deriveSafety({ ...dbState, materials: mats, ...ent });
+    tx.update(ref, { materials: mats, ...ent, seedsApplied: [...(d.seedsApplied || []), HELMET_ID], ...derived });
+    return true;
+  })).then(done => { if (done) showToast('Helmets are now colour-wise.', 'success'); })
+    .catch(e => { window.__helm = false; console.warn('helmet migration failed', e); });
 }
 
 // ════════════════════════════════════════════════════════════
