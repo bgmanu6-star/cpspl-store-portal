@@ -668,7 +668,8 @@ function openSheet(title, body) {
   $('sheet').classList.remove('hidden');
   icons();
 }
-function closeSheet() { $('sheet').classList.add('hidden'); $('sheet-body').innerHTML = ''; }
+let editId = null;
+function closeSheet() { editId = null; $('sheet').classList.add('hidden'); $('sheet-body').innerHTML = ''; }
 function askConfirm(msg, onYes, yesLabel) {
   openSheet('Please confirm', `<p class="text-sm text-slate-300 mb-4">${esc(msg)}</p>
     <div class="flex gap-2"><button class="btn btn-ghost flex-1" onclick="closeSheet()">Cancel</button>
@@ -1117,7 +1118,7 @@ function renderInward() {
         <p class="text-[12px] text-slate-500 mt-1 truncate">${fmtDate(e.date)} · ${esc(e.supplier || 'No supplier')}${e.grn ? ' · GRN ' + esc(e.grn) : ''}${e.bill ? ' · Bill ' + esc(e.bill) : ''}</p>
         ${e.remarks ? `<p class="text-[12px] text-slate-600 truncate">${esc(e.remarks)}</p>` : ''}</div>
       <div class="text-right shrink-0"><p class="text-lg font-black text-emerald-400 leading-none">+${fmtQty(e.qty)}</p><p class="text-[11px] text-slate-500 mt-0.5">${esc(e.unit)}</p></div>
-      ${iconBtn('trash-2', `deleteEntry('inward','${e.id}')`)}</div>`).join('') : emptyBox('inbox', 'No inward entries yet. Tap “New Inward”.');
+      ${iconBtn('pencil', `openInward('${e.id}')`)}${iconBtn('trash-2', `deleteEntry('inward','${e.id}')`)}</div>`).join('') : emptyBox('inbox', 'No inward entries yet. Tap “New Inward”.');
   icons();
 }
 
@@ -1153,7 +1154,7 @@ function renderOutward() {
         <div class="flex items-center gap-1 flex-wrap mt-1"><span class="chip ${tone}">${t === 'Site' ? 'Transfer' : t}</span>${catChip(e.materialCategory)}${t === 'Site' ? '' : issueCondChip(e.condition)}</div>
         <p class="text-[12px] text-slate-500 mt-1 truncate">${fmtDate(e.date)}${sub ? ' · ' + sub : ''}${e.purpose ? ' · ' + esc(e.purpose) : ''}</p></div>
       <div class="text-right shrink-0"><p class="text-lg font-black text-red-400 leading-none">−${fmtQty(e.qty)}</p><p class="text-[11px] text-slate-500 mt-0.5">${esc(e.unit)}</p></div>
-      ${iconBtn('trash-2', `deleteEntry('outward','${e.id}')`)}</div>`;
+      ${iconBtn('pencil', `openOutward('','${e.id}')`)}${iconBtn('trash-2', `deleteEntry('outward','${e.id}')`)}</div>`;
   }).join('') : emptyBox('inbox', 'No outward entries yet. Tap “New Issue”.');
   icons();
 }
@@ -1392,7 +1393,8 @@ function deleteMaterial(id) {
 }
 
 // ───────────── Inward ─────────────
-function openInward() {
+function openInward(eid) {
+  editId = null;
   openSheet('New inward (GRN)', `<div class="space-y-3">
     <div class="grid grid-cols-2 gap-3">
       ${field('Date *', `<input id="in-date" type="date" class="inp" value="${today()}">`)}
@@ -1410,6 +1412,15 @@ function openInward() {
     <datalist id="dl-sites">${(dbState.sites || []).map(s => `<option value="${esc(s)}">`).join('')}</datalist>
     <button onclick="saveInward()" class="btn btn-green w-full"><i data-lucide="check" class="w-4 h-4"></i> Save inward</button></div>`);
   inSrcChanged();
+  const e = eid && dbState.inward.find(x => x.id === eid);
+  if (e) {
+    editId = e.id; $('sheet-title').textContent = 'Edit inward';
+    $('in-date').value = e.date; $('in-qty').value = e.qty; $('in-mat').value = e.materialId;
+    segPick('in-src', e.source === 'Site' ? 'Site' : 'Supplier'); inSrcChanged();
+    $('in-party').value = e.supplier || ''; segPick('in-cond', e.condition === 'Old' ? 'Old' : 'New');
+    $('in-grn').value = e.grn || ''; $('in-bill').value = e.bill || ''; $('in-rem').value = e.remarks || '';
+    document.querySelector('#sheet-body button[onclick="saveInward()"]').lastChild.textContent = ' Update inward';
+  }
 }
 function inSrcChanged() {
   const site = segVal('in-src') === 'Site';
@@ -1425,18 +1436,23 @@ function saveInward() {
   if (!$('in-date').value) { showToast('Select the date.', 'error'); return; }
   const fromSite = segVal('in-src') === 'Site';
   const party = $('in-party').value.trim();
-  const entry = { id: uid('in'), date: $('in-date').value, materialId: mat.id, materialName: mat.name, materialCategory: mat.category, unit: mat.unit,
+  const old = editId && dbState.inward.find(x => x.id === editId);
+  const entry = { id: old ? old.id : uid('in'), date: $('in-date').value, materialId: mat.id, materialName: mat.name, materialCategory: mat.category, unit: mat.unit,
     qty, source: fromSite ? 'Site' : 'Supplier', supplier: party, condition: segVal('in-cond') || 'New',
     grn: $('in-grn').value.trim(), bill: $('in-bill').value.trim(), remarks: $('in-rem').value.trim(),
-    addedBy: currentUser.fullname, createdAt: new Date().toISOString() };
-  const partial = { inward: [...dbState.inward, entry] };
+    addedBy: old ? old.addedBy : currentUser.fullname, createdAt: old ? old.createdAt : new Date().toISOString() };
+  if (old) entry.editedAt = new Date().toISOString();
+  const nextIn = old ? dbState.inward.map(x => x.id === old.id ? entry : x) : [...dbState.inward, entry];
+  if (old) { const bad = stockViolation({ ...dbState, inward: nextIn }); if (bad) { showToast('Cannot edit: ' + bad, 'error'); return; } }
+  const partial = { inward: nextIn };
   if (fromSite && party) partial.sites = withNewName(dbState.sites, party);
-  commit(partial, 'Inward saved.').then(closeSheet).catch(() => {});
+  commit(partial, old ? 'Inward updated.' : 'Inward saved.').then(closeSheet).catch(() => {});
 }
 
 // ───────────── Outward ─────────────
 function contractorDatalist() { return `<datalist id="dl-ctr">${allContractorNames().map(n => `<option value="${esc(n)}">`).join('')}</datalist>`; }
-function openOutward(prefillContractor) {
+function openOutward(prefillContractor, eid) {
+  editId = null;
   openSheet('New issue / outward', `<div class="space-y-3">
     <div class="grid grid-cols-2 gap-3">
       ${field('Date *', `<input id="out-date" type="date" class="inp" value="${today()}">`)}
@@ -1458,6 +1474,15 @@ function openOutward(prefillContractor) {
     ${field('Purpose / remarks', `<input id="out-pur" class="inp" placeholder="Purpose of issue">`)}
     ${contractorDatalist()}<datalist id="dl-sites2">${(dbState.sites || []).map(s => `<option value="${esc(s)}">`).join('')}</datalist>
     <button onclick="saveOutward()" class="btn btn-red w-full"><i data-lucide="check" class="w-4 h-4"></i> Save issue</button></div>`);
+  const e = eid && dbState.outward.find(x => x.id === eid);
+  if (e) {
+    editId = e.id; $('sheet-title').textContent = 'Edit issue / outward';
+    $('out-date').value = e.date; $('out-qty').value = e.qty; $('out-mat').value = e.materialId; outMatChanged();
+    segPick('out-type', e.issuedToType === 'Site' ? 'Site' : 'Contractor'); outTypeChanged();
+    $('out-ctr').value = e.contractorName || ''; $('out-site').value = e.toSite || ''; $('out-veh').value = e.vehicleNo || ''; $('out-chl').value = e.challanNo || '';
+    segPick('out-cond', e.condition === 'Old' ? 'Old' : 'New'); $('out-pur').value = e.purpose || '';
+    document.querySelector('#sheet-body button[onclick="saveOutward()"]').lastChild.textContent = ' Update issue';
+  }
 }
 function outTypeChanged() {
   const t = segVal('out-type');
@@ -1478,7 +1503,8 @@ function saveOutward() {
   if (!mat) { showToast('Select a material.', 'error'); return; }
   if (qty <= 0) { showToast('Enter a valid quantity.', 'error'); return; }
   if (!$('out-date').value) { showToast('Select the date.', 'error'); return; }
-  const avail = computeAll(dbState).items[mat.id].usable;
+  const oldE = editId && dbState.outward.find(x => x.id === editId);
+  const avail = computeAll(oldE ? { ...dbState, outward: dbState.outward.filter(x => x.id !== oldE.id) } : dbState).items[mat.id].usable;
   if (qty > avail + 0.0001) { showToast(`Insufficient stock! Available: ${fmtQty(avail)} ${mat.unit}`, 'error'); return; }
   const type = segVal('out-type');
   let contractor = '', issuedToName = '', toSite = '', vehicleNo = '', challanNo = '';
@@ -1491,13 +1517,16 @@ function saveOutward() {
     if (!contractor) { showToast('Enter the contractor name.', 'error'); return; }
     issuedToName = contractor;
   }
-  const entry = { id: uid('out'), date: $('out-date').value, materialId: mat.id, materialName: mat.name, materialCategory: mat.category, unit: mat.unit,
+  const entry = { id: oldE ? oldE.id : uid('out'), date: $('out-date').value, materialId: mat.id, materialName: mat.name, materialCategory: mat.category, unit: mat.unit,
     qty, issuedToType: type, issuedToName, contractorName: contractor, toSite, vehicleNo, challanNo,
-    condition: segVal('out-cond') || 'New', purpose: $('out-pur').value.trim(), issuedBy: currentUser.fullname, createdAt: new Date().toISOString() };
-  const partial = { outward: [...dbState.outward, entry] };
+    condition: segVal('out-cond') || 'New', purpose: $('out-pur').value.trim(), issuedBy: oldE ? oldE.issuedBy : currentUser.fullname, createdAt: oldE ? oldE.createdAt : new Date().toISOString() };
+  if (oldE) entry.editedAt = new Date().toISOString();
+  const nextOut = oldE ? dbState.outward.map(x => x.id === oldE.id ? entry : x) : [...dbState.outward, entry];
+  if (oldE) { const bad = stockViolation({ ...dbState, outward: nextOut }); if (bad) { showToast('Cannot edit: ' + bad, 'error'); return; } }
+  const partial = { outward: nextOut };
   if (contractor) partial.contractors = withNewName(dbState.contractors, contractor);
   if (toSite) partial.sites = withNewName(dbState.sites, toSite);
-  commit(partial, type === 'Site' ? 'Site transfer saved.' : 'Issue saved.').then(closeSheet).catch(() => {});
+  commit(partial, oldE ? 'Issue updated.' : type === 'Site' ? 'Site transfer saved.' : 'Issue saved.').then(closeSheet).catch(() => {});
 }
 
 // ───────────── Returns ─────────────
