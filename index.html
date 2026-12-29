@@ -210,7 +210,7 @@
         <div class="flex items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-black uppercase tracking-widest text-blue-400 flex items-center gap-2"><i data-lucide="package" class="w-4 h-4"></i> Materials Master</h2>
-            <p class="text-[12px] text-slate-500 mt-0.5">PPE &amp; Safety items sync to CTO Connect</p>
+            <p class="text-[12px] text-slate-500 mt-0.5">Safety items sync to CTO Connect</p>
           </div>
           <button onclick="openMaterial()" class="btn btn-blue btn-sm"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Add</button>
         </div>
@@ -323,7 +323,7 @@
         <h2 class="text-sm font-black uppercase tracking-widest text-orange-400 flex items-center gap-2"><i data-lucide="settings" class="w-4 h-4"></i> Admin</h2>
         <div class="card p-4 space-y-3">
           <h3 class="text-xs font-black uppercase text-slate-300 tracking-widest flex items-center gap-1.5"><i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-blue-400"></i> CTO Connect Sync</h3>
-          <p class="text-[13px] text-slate-400">PPE &amp; Safety stock, contractor holding, issues and returns are pushed to CTO Connect automatically after every entry.</p>
+          <p class="text-[13px] text-slate-400">Safety stock, contractor holding, issues and returns are pushed to CTO Connect automatically after every entry.</p>
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <span id="admin-sync-label" class="text-[13px] text-slate-500"></span>
             <button onclick="manualSync()" class="btn btn-blue btn-sm"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Sync now</button>
@@ -385,7 +385,7 @@
 // ════════════════════════════════════════════════════════════
 // <CORE>
 const SAFETY_CATEGORIES = ['PPE', 'Safety'];
-const CATS = ['PPE', 'Safety', 'Civil', 'Electrical', 'Tools', 'Other'];
+const CATS = ['Safety', 'Civil', 'Electrical', 'Tools', 'Other'];
 const RET_CONDS = [
   { id: 'Good',      field: 'retGood',      label: 'Good · Reusable', short: 'Reusable',   icon: 'check-circle-2', seg: 'g', chip: 'text-emerald-300 bg-emerald-500/15', bar: '#22c55e' },
   { id: 'Damaged',   field: 'retDamaged',   label: 'Damaged',         short: 'Damaged',    icon: 'alert-triangle', seg: 'a', chip: 'text-amber-300 bg-amber-500/15',     bar: '#f59e0b' },
@@ -564,17 +564,17 @@ const DEFAULT_USERS = [
   { id: 'str-0', username: 'storeincharge', fullname: 'Store Incharge', role: 'Store Incharge', pin: '33333' },
 ];
 const DEFAULT_MATERIALS = [
-  { id: 'm-1',  name: 'Safety Helmet',           category: 'PPE',    unit: 'Nos',   minStock: 10 },
-  { id: 'm-2',  name: 'Safety Shoes',            category: 'PPE',    unit: 'Pairs', minStock: 5  },
-  { id: 'm-3',  name: 'Safety Vest / Jacket',    category: 'PPE',    unit: 'Nos',   minStock: 10 },
-  { id: 'm-4',  name: 'Hand Gloves',             category: 'PPE',    unit: 'Pairs', minStock: 20, returnable: false },
-  { id: 'm-5',  name: 'Safety Goggles',          category: 'PPE',    unit: 'Nos',   minStock: 10 },
-  { id: 'm-6',  name: 'Dust Mask / N95',         category: 'PPE',    unit: 'Nos',   minStock: 50, returnable: false },
-  { id: 'm-7',  name: 'Ear Muffs / Ear Plugs',   category: 'PPE',    unit: 'Nos',   minStock: 20 },
-  { id: 'm-8',  name: 'Full Body Harness',       category: 'PPE',    unit: 'Nos',   minStock: 5  },
-  { id: 'm-9',  name: 'Safety Belt / Lanyard',   category: 'PPE',    unit: 'Nos',   minStock: 5  },
-  { id: 'm-10', name: 'Reflective Safety Jacket',category: 'PPE',    unit: 'Nos',   minStock: 10 },
-  { id: 'm-11', name: 'Face Shield',             category: 'PPE',    unit: 'Nos',   minStock: 5  },
+  { id: 'm-1',  name: 'Safety Helmet',           category: 'Safety',   unit: 'Nos',   minStock: 10 },
+  { id: 'm-2',  name: 'Safety Shoes',            category: 'Safety',   unit: 'Pairs', minStock: 5  },
+  { id: 'm-3',  name: 'Safety Vest / Jacket',    category: 'Safety',   unit: 'Nos',   minStock: 10 },
+  { id: 'm-4',  name: 'Hand Gloves',             category: 'Safety',   unit: 'Pairs', minStock: 20, returnable: false },
+  { id: 'm-5',  name: 'Safety Goggles',          category: 'Safety',   unit: 'Nos',   minStock: 10 },
+  { id: 'm-6',  name: 'Dust Mask / N95',         category: 'Safety',   unit: 'Nos',   minStock: 50, returnable: false },
+  { id: 'm-7',  name: 'Ear Muffs / Ear Plugs',   category: 'Safety',   unit: 'Nos',   minStock: 20 },
+  { id: 'm-8',  name: 'Full Body Harness',       category: 'Safety',   unit: 'Nos',   minStock: 5  },
+  { id: 'm-9',  name: 'Safety Belt / Lanyard',   category: 'Safety',   unit: 'Nos',   minStock: 5  },
+  { id: 'm-10', name: 'Reflective Safety Jacket',category: 'Safety',   unit: 'Nos',   minStock: 10 },
+  { id: 'm-11', name: 'Face Shield',             category: 'Safety',   unit: 'Nos',   minStock: 5  },
   { id: 'm-12', name: 'First Aid Kit',           category: 'Safety', unit: 'Kit',   minStock: 2  },
   { id: 'm-13', name: 'Fire Extinguisher',       category: 'Safety', unit: 'Nos',   minStock: 2  },
   { id: 'm-14', name: 'Caution Tape / Barricade',category: 'Safety', unit: 'Roll',  minStock: 5, returnable: false },
@@ -704,6 +704,14 @@ function startFirestore() {
       return;
     }
     const d = snap.data();
+    const fixCat = e => (e && e.category === 'PPE') ? { ...e, category: 'Safety' } : e;
+    const fixMC = e => (e && e.materialCategory === 'PPE') ? { ...e, materialCategory: 'Safety' } : e;
+    const hadPPE = JSON.stringify([d.materials, d.inward, d.outward, d.returns]).indexOf('"PPE"') >= 0;
+    if (hadPPE) {
+      d.materials = (d.materials || []).map(fixCat); d.inward = (d.inward || []).map(fixMC);
+      d.outward = (d.outward || []).map(fixMC); d.returns = (d.returns || []).map(fixMC);
+      if (!window.__ppeFix) { window.__ppeFix = true; setTimeout(() => commit({ materials: d.materials, inward: d.inward, outward: d.outward, returns: d.returns }).catch(() => {}), 0); }
+    }
     dbState.users     = d.users && d.users.length ? d.users : DEFAULT_USERS;
     dbState.materials = d.materials || DEFAULT_MATERIALS;
     dbState.inward    = d.inward    || [];
@@ -1006,7 +1014,7 @@ function renderDashboard() {
         <p class="text-sm font-black shrink-0" style="color:${col}">${fmtQty(x.usable)}<span class="text-[11px] font-normal text-slate-500 ml-0.5">${esc(x.m.unit)}</span></p></div>
         <div class="bar-track mt-1.5"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div>
         <p class="text-[11px] text-slate-500 mt-1">With contractors: <b class="text-amber-400">${fmtQty(x.inHand)}</b>${min > 0 ? ' · Min: ' + fmtQty(min) : ''}${x.damaged + x.notUsable > 0 ? ' · Dmg/NU: <b class="text-orange-400">' + fmtQty(x.damaged + x.notUsable) + '</b>' : ''}</p></div></div></div>`;
-  }).join('') : emptyBox('shield-check', 'No PPE / Safety materials yet.');
+  }).join('') : emptyBox('shield-check', 'No Safety materials yet.');
 
   const topHtml = holders.length ? holders.slice(0, 5).map((h, i) => {
     const max = holders[0].totalInHand || 1;
@@ -1054,7 +1062,7 @@ function renderDashboard() {
         <div class="min-w-0"><p class="text-xs font-bold text-slate-100 truncate">${esc(x.m.name)}</p><p class="text-[11px] text-red-300 uppercase font-bold">${esc(x.m.category)}</p></div></div>
         <div class="text-right shrink-0"><p class="text-sm font-black text-red-400">${fmtQty(x.usable)} <span class="text-[11px] font-normal">${esc(x.m.unit)}</span></p><p class="text-[11px] text-slate-500">Min ${fmtQty(x.m.minStock)}</p></div></div>`).join('') + `</div></div>` : ''}
     <div class="grid lg:grid-cols-2 gap-5">
-      <div><h3 class="text-xs font-black uppercase text-slate-300 tracking-widest mb-2 flex items-center gap-1.5"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-red-400"></i> PPE &amp; Safety stock <span class="chip text-blue-300 bg-blue-500/15 ml-1">→ CTO Connect</span></h3><div class="space-y-2">${safetyHtml}</div></div>
+      <div><h3 class="text-xs font-black uppercase text-slate-300 tracking-widest mb-2 flex items-center gap-1.5"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-red-400"></i> Safety stock <span class="chip text-blue-300 bg-blue-500/15 ml-1">→ CTO Connect</span></h3><div class="space-y-2">${safetyHtml}</div></div>
       <div class="space-y-5">
         <div><h3 class="text-xs font-black uppercase text-slate-300 tracking-widest mb-2 flex items-center gap-1.5"><i data-lucide="users" class="w-3.5 h-3.5 text-purple-400"></i> Top contractors holding material</h3><div class="space-y-2">${topHtml}</div></div>
         <div><h3 class="text-xs font-black uppercase text-slate-300 tracking-widest mb-2 flex items-center gap-1.5"><i data-lucide="activity" class="w-3.5 h-3.5 text-orange-400"></i> Recent activity</h3>
@@ -1229,7 +1237,7 @@ function renderContractors() {
     miniStat('undo-2', 'green', 'Returns', dbState.returns.length, 'recorded');
   $('ctr-cto').textContent = ctoStatus;
   $('ctr-man').innerHTML = manpowerCard();
-  $('ctr-chips').innerHTML = pillRow([{ v: 'holding', l: 'Holding now' }, { v: 'safety', l: 'Safety / PPE only' }, { v: 'all', l: 'All history' }], ctrFilter, 'setCtrFilter');
+  $('ctr-chips').innerHTML = pillRow([{ v: 'holding', l: 'Holding now' }, { v: 'safety', l: 'Safety only' }, { v: 'all', l: 'All history' }], ctrFilter, 'setCtrFilter');
 
   const mp = curMonthP(), mpLabel = MON[+mp.m - 1] + ' ' + mp.y;
   const wk = name => { const a = avgWorkers(name, mp); return a ? `<span class="chip text-sky-300 bg-sky-500/15 inline-flex items-center gap-1"><i data-lucide="hard-hat" class="w-3 h-3"></i>Avg ${a.avg} workers/day</span>` : ''; };
@@ -1358,7 +1366,7 @@ function openMaterial(id) {
     ${field('Min stock alert (0 = no alert)', `<input id="mat-min" type="number" min="0" step="any" class="inp" value="${m ? num(m.minStock) : 0}">`)}
     ${field('How is it issued?', seg('mat-ret', [{ v: 'yes', l: 'Returnable (track in hand)', i: 'undo-2' }, { v: 'no', l: 'Consumable', i: 'flame' }], ret ? 'yes' : 'no'))}
     <p class="text-[12px] text-slate-500">Returnable items show in contractor-wise holding until returned. Consumables (cement, sand, gloves…) are treated as used on issue.</p>
-    <p class="text-[12px] text-blue-400">PPE &amp; Safety categories sync to CTO Connect automatically.</p>
+    <p class="text-[12px] text-blue-400">Safety category syncs to CTO Connect automatically.</p>
     <button onclick="saveMaterial('${m ? m.id : ''}')" class="btn btn-blue w-full">Save material</button></div>`);
 }
 function matCatChanged(isEdit) {
