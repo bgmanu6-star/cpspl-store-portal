@@ -1406,6 +1406,14 @@ function deleteMaterial(id) {
 }
 
 // ───────────── Inward ─────────────
+function resolveMat(mat, typed) {
+  const nm = String(typed || '').trim().replace(/\s+/g, ' ');
+  if (!nm || norm(nm) === norm(mat.name)) return { m: mat, mats: dbState.materials, changed: false };
+  let m = dbState.materials.find(x => norm(x.name) === norm(nm) && norm(x.unit) === norm(mat.unit)) || dbState.materials.find(x => norm(x.name) === norm(nm));
+  if (m) return { m, mats: dbState.materials, changed: false };
+  m = { id: uid('m'), name: nm, category: mat.category, unit: mat.unit, minStock: 0 };
+  return { m, mats: [...dbState.materials, m], changed: true };
+}
 function openInward(eid) {
   editId = null;
   openSheet('New inward (GRN)', `<div class="space-y-3">
@@ -1414,6 +1422,7 @@ function openInward(eid) {
       ${field('Quantity *', `<input id="in-qty" type="number" min="0" step="any" inputmode="decimal" class="inp" placeholder="0">`)}
     </div>
     ${field('Material *', `<select id="in-mat" class="inp">${materialOptions()}</select>`)}
+    ${field('Material name (optional — type to rename / use another name)', `<input id="in-mname" class="inp" placeholder="Leave blank to use the selected material">`)}
     ${field('Received from', seg('in-src', [{ v: 'Supplier', l: 'Supplier', i: 'store' }, { v: 'Site', l: 'Other site', i: 'truck' }], 'Supplier', 'inSrcChanged()'))}
     ${field('<span id="in-party-lbl">Supplier name</span>', `<input id="in-party" class="inp" list="dl-sites" placeholder="Supplier name">`)}
     ${field('Material condition', seg('in-cond', [{ v: 'New', l: 'New' }, { v: 'Old', l: 'Old / Used' }], 'New'))}
@@ -1429,7 +1438,7 @@ function openInward(eid) {
   if (eid && !e) showToast('Entry not found — pull to refresh and try again.', 'error');
   if (e) { try {
     editId = e.id; $('sheet-title').textContent = 'Edit inward';
-    $('in-date').value = e.date; $('in-qty').value = e.qty; $('in-mat').value = e.materialId;
+    $('in-date').value = e.date; $('in-qty').value = e.qty; $('in-mat').value = e.materialId; $('in-mname').value = e.materialName || '';
     segPick('in-src', e.source === 'Site' ? 'Site' : 'Supplier'); inSrcChanged();
     $('in-party').value = e.supplier || ''; segPick('in-cond', e.condition === 'Old' ? 'Old' : 'New');
     $('in-grn').value = e.grn || ''; $('in-bill').value = e.bill || ''; $('in-rem').value = e.remarks || '';
@@ -1450,15 +1459,17 @@ function saveInward() {
   if (!$('in-date').value) { showToast('Select the date.', 'error'); return; }
   const fromSite = segVal('in-src') === 'Site';
   const party = $('in-party').value.trim();
+  const rm = resolveMat(mat, $('in-mname').value);
   const old = editId && dbState.inward.find(x => x.id === editId);
-  const entry = { id: old ? old.id : uid('in'), date: $('in-date').value, materialId: mat.id, materialName: mat.name, materialCategory: mat.category, unit: mat.unit,
+  const entry = { id: old ? old.id : uid('in'), date: $('in-date').value, materialId: rm.m.id, materialName: rm.m.name, materialCategory: rm.m.category, unit: rm.m.unit,
     qty, source: fromSite ? 'Site' : 'Supplier', supplier: party, condition: segVal('in-cond') || 'New',
     grn: $('in-grn').value.trim(), bill: $('in-bill').value.trim(), remarks: $('in-rem').value.trim(),
     addedBy: old ? old.addedBy : currentUser.fullname, createdAt: old ? old.createdAt : new Date().toISOString() };
   if (old) entry.editedAt = new Date().toISOString();
   const nextIn = old ? dbState.inward.map(x => x.id === old.id ? entry : x) : [...dbState.inward, entry];
-  if (old) { const bad = stockViolation({ ...dbState, inward: nextIn }); if (bad) { showToast('Cannot edit: ' + bad, 'error'); return; } }
+  if (old) { const bad = stockViolation({ ...dbState, materials: rm.mats, inward: nextIn }); if (bad) { showToast('Cannot edit: ' + bad, 'error'); return; } }
   const partial = { inward: nextIn };
+  if (rm.changed) partial.materials = rm.mats;
   if (fromSite && party) partial.sites = withNewName(dbState.sites, party);
   commit(partial, old ? 'Inward updated.' : 'Inward saved.').then(closeSheet).catch(() => {});
 }
@@ -1473,6 +1484,7 @@ function openOutward(prefillContractor, eid) {
       ${field('Quantity *', `<input id="out-qty" type="number" min="0" step="any" inputmode="decimal" class="inp" placeholder="0">`)}
     </div>
     ${field('Material *', `<select id="out-mat" class="inp" onchange="outMatChanged()">${materialOptions(null, '', true)}</select>`)}
+    ${field('Material name (optional — type to rename / use another name)', `<input id="out-mname" class="inp" placeholder="Leave blank to use the selected material">`)}
     <div id="out-hint" class="hidden text-xs rounded-lg px-3 py-2 border"></div>
     ${field('Issue to', seg('out-type', [{ v: 'Contractor', l: 'Contractor', i: 'building-2' }, { v: 'Site', l: 'Other site', i: 'truck' }], 'Contractor', 'outTypeChanged()'))}
     <div id="ob-ctr">${field('<span id="ob-ctr-lbl">Contractor *</span>', `<input id="out-ctr" class="inp" list="dl-ctr" placeholder="Type or tap a contractor below" value="${esc(prefillContractor || '')}">
@@ -1492,7 +1504,7 @@ function openOutward(prefillContractor, eid) {
   if (eid && !e) showToast('Entry not found — pull to refresh and try again.', 'error');
   if (e) { try {
     editId = e.id; $('sheet-title').textContent = 'Edit issue / outward';
-    $('out-date').value = e.date; $('out-qty').value = e.qty; $('out-mat').value = e.materialId; outMatChanged();
+    $('out-date').value = e.date; $('out-qty').value = e.qty; $('out-mat').value = e.materialId; outMatChanged(); $('out-mname').value = e.materialName || '';
     segPick('out-type', e.issuedToType === 'Site' ? 'Site' : 'Contractor'); outTypeChanged();
     $('out-ctr').value = e.contractorName || ''; $('out-site').value = e.toSite || ''; $('out-veh').value = e.vehicleNo || ''; $('out-chl').value = e.challanNo || '';
     segPick('out-cond', e.condition === 'Old' ? 'Old' : 'New'); $('out-pur').value = e.purpose || '';
@@ -1519,8 +1531,9 @@ function saveOutward() {
   if (qty <= 0) { showToast('Enter a valid quantity.', 'error'); return; }
   if (!$('out-date').value) { showToast('Select the date.', 'error'); return; }
   const oldE = editId && dbState.outward.find(x => x.id === editId);
-  const avail = computeAll(oldE ? { ...dbState, outward: dbState.outward.filter(x => x.id !== oldE.id) } : dbState).items[mat.id].usable;
-  if (qty > avail + 0.0001) { showToast(`Insufficient stock! Available: ${fmtQty(avail)} ${mat.unit}`, 'error'); return; }
+  const rm = resolveMat(mat, $('out-mname').value);
+  const avail = computeAll({ ...dbState, materials: rm.mats, outward: oldE ? dbState.outward.filter(x => x.id !== oldE.id) : dbState.outward }).items[rm.m.id].usable;
+  if (qty > avail + 0.0001) { showToast(`Insufficient stock! Available: ${fmtQty(avail)} ${rm.m.unit}`, 'error'); return; }
   const type = segVal('out-type');
   let contractor = '', issuedToName = '', toSite = '', vehicleNo = '', challanNo = '';
   if (type === 'Site') {
@@ -1532,13 +1545,14 @@ function saveOutward() {
     if (!contractor) { showToast('Enter the contractor name.', 'error'); return; }
     issuedToName = contractor;
   }
-  const entry = { id: oldE ? oldE.id : uid('out'), date: $('out-date').value, materialId: mat.id, materialName: mat.name, materialCategory: mat.category, unit: mat.unit,
+  const entry = { id: oldE ? oldE.id : uid('out'), date: $('out-date').value, materialId: rm.m.id, materialName: rm.m.name, materialCategory: rm.m.category, unit: rm.m.unit,
     qty, issuedToType: type, issuedToName, contractorName: contractor, toSite, vehicleNo, challanNo,
     condition: segVal('out-cond') || 'New', purpose: $('out-pur').value.trim(), issuedBy: oldE ? oldE.issuedBy : currentUser.fullname, createdAt: oldE ? oldE.createdAt : new Date().toISOString() };
   if (oldE) entry.editedAt = new Date().toISOString();
   const nextOut = oldE ? dbState.outward.map(x => x.id === oldE.id ? entry : x) : [...dbState.outward, entry];
-  if (oldE) { const bad = stockViolation({ ...dbState, outward: nextOut }); if (bad) { showToast('Cannot edit: ' + bad, 'error'); return; } }
+  if (oldE) { const bad = stockViolation({ ...dbState, materials: rm.mats, outward: nextOut }); if (bad) { showToast('Cannot edit: ' + bad, 'error'); return; } }
   const partial = { outward: nextOut };
+  if (rm.changed) partial.materials = rm.mats;
   if (contractor) partial.contractors = withNewName(dbState.contractors, contractor);
   if (toSite) partial.sites = withNewName(dbState.sites, toSite);
   commit(partial, oldE ? 'Issue updated.' : type === 'Site' ? 'Site transfer saved.' : 'Issue saved.').then(closeSheet).catch(() => {});
