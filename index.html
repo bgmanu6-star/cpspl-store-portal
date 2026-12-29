@@ -172,6 +172,7 @@
         <div id="firebase-status-dot" class="w-2 h-2 rounded-full bg-red-500 shrink-0"></div>
         <p id="firebase-status-txt" class="text-[11px] text-slate-500">Connecting…</p>
       </div>
+      <button onclick="downloadExcel()" class="btn btn-green btn-sm w-full justify-center"><i data-lucide="download" class="w-3.5 h-3.5"></i> Download Excel</button>
       <button onclick="logoutUser()" class="w-full flex items-center gap-2 px-2 py-2 text-xs text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-lg transition-all">
         <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Sign Out
       </button>
@@ -193,6 +194,7 @@
       </div>
       <div class="flex items-center gap-2">
         <span id="mobile-title" class="text-[12px] font-bold text-slate-400 uppercase tracking-widest"></span>
+        <button onclick="downloadExcel()" class="btn btn-green btn-sm" title="Download Excel"><i data-lucide="download" class="w-4 h-4"></i> Excel</button>
         <div id="firebase-status-dot-m" class="w-2 h-2 rounded-full bg-red-500"></div>
       </div>
     </header>
