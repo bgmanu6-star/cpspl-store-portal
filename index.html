@@ -511,6 +511,7 @@ function stockViolation(state) {
 
 const sortKey = e => (e.date || '') + '|' + (e.createdAt || e.issuedAt || e.addedAt || e.id || '');
 const byNewest = (a, b) => sortKey(b).localeCompare(sortKey(a));
+const byOldest = (a, b) => (a.date || '').localeCompare(b.date || '');
 
 // Safety-only data pushed to CTO Connect
 function deriveSafety(state) {
@@ -1622,9 +1623,9 @@ function periodLabel(p) { return (p.m ? MON[+p.m - 1] + ' ' : '') + (p.y || (p.m
 
 function reportData(p) {
   const c = computeAll(dbState);
-  const out = dbState.outward.filter(e => inPeriod(e.date, p)).sort(byNewest);
-  const ret = dbState.returns.filter(e => inPeriod(e.date, p)).sort(byNewest);
-  const inw = dbState.inward.filter(e => inPeriod(e.date, p)).sort(byNewest);
+  const out = dbState.outward.filter(e => inPeriod(e.date, p)).sort(byOldest);
+  const ret = dbState.returns.filter(e => inPeriod(e.date, p)).sort(byOldest);
+  const inw = dbState.inward.filter(e => inPeriod(e.date, p)).sort(byOldest);
   // contractor × material within period
   const map = {};
   out.filter(e => e.issuedToType !== 'Site').forEach(e => {
