@@ -1302,6 +1302,7 @@ function renderStock() {
   const cnt = k => k === 'all' ? dbState.materials.length : dbState.materials.filter(m => m.category === k).length;
   $('stock-chips').innerHTML = pillRow([{ v: 'all', l: `All (${cnt('all')})` }, ...CATS.map(k => ({ v: k, l: `${k} (${cnt(k)})` }))], stockFilter, 'setStockFilter');
   const list = dbState.materials.filter(m => (stockFilter === 'all' || m.category === stockFilter) && matchQ(q, m.name));
+  list.sort((a, b) => (c.items[b.id].total - c.items[a.id].total) || a.name.localeCompare(b.name));
   const cell = (label, val, cls) => `<div class="text-center"><p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">${label}</p><p class="text-sm font-black ${val > 0 ? cls : 'text-slate-600'}">${fmtQty(val)}</p></div>`;
   $('stock-list').innerHTML = list.length ? list.map(m => {
     const x = c.items[m.id], st = catStyle(m.category), min = num(m.minStock);
@@ -1321,7 +1322,8 @@ function renderStock() {
 function fillLedgerSelect() {
   const sel = $('ledger-material'), cur = sel.value;
   sel.innerHTML = '<option value="">Select material to view its ledger…</option>' +
-    dbState.materials.map(m => `<option value="${m.id}">${esc(m.name)} (${esc(m.category)})</option>`).join('');
+    (() => { const c = computeAll(dbState); return [...dbState.materials].sort((a, b) => (c.items[b.id].total - c.items[a.id].total) || a.name.localeCompare(b.name))
+      .map(m => `<option value="${m.id}">${esc(m.name)} (${esc(m.category)}) — ${fmtQty(c.items[m.id].total)} ${esc(m.unit)}</option>`).join(''); })();
   sel.value = dbState.materials.some(m => m.id === cur) ? cur : '';
   renderLedger();
 }
